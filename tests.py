@@ -477,7 +477,7 @@ def test_results_stats_switch(monkeypatch):
     assert "all picks" in webpage.results_page([row], "now")
 
 
-def test_best_bets_math_and_page():
+def test_best_bets_math_and_page(monkeypatch):
     import bets
     assert bets.decimal(-110) == pytest.approx(1.9091, abs=1e-4) and bets.decimal(150) == 2.5
     assert bets.american(2.5) == 150 and bets.american(1.5) == -200
@@ -517,12 +517,35 @@ def test_best_bets_math_and_page():
     p3 = best["parlays"][3]
     assert p3["legs"] == best["singles"][:3]
     assert p3["chance"] == pytest.approx(best["singles"][0]["chance"] * best["singles"][1]["chance"] * best["singles"][2]["chance"])
-    assert best["parlays"][8] is not None
+    # Nov 28, 2026: one parlay, the day's three best bets (the 6- and 8-leg parlays are gone)
+    assert list(best["parlays"]) == [3] == list(bets.PARLAY_SIZES)
     html = site.bets_page(best, "Monday, Nov 2", "now", {})
-    assert "Top 6 single bets" in html and "3-leg parlay" in html and "8-leg parlay" in html and "$10 pays" in html
-    small = bets.best(rows[:4], lm)
-    assert small["parlays"][6] is None and "not enough for 6 legs" in site.bets_page(small, "x", "now", {})
-    assert "No qualifying bets" in site.bets_page(bets.best([], {}), "x", "now", {})
+    assert "Top 6 single bets" in html and "$10 pays" in html
+    assert "<h2>Best 3-leg parlay</h2><span>The top three bets, one per game</span>" in html
+    assert html.count('<div class="card">') == 1 and "<h3>All three have to win</h3>" in html
+    assert '<div class="cards" style="grid-template-columns:minmax(0,560px)">' in html           # one card: not a third of the row
+    card = html.split('<div class="cards" style=')[1].split("</ol>")[0]
+    assert [card.count(escape_label) for escape_label in (x["label"] for x in best["singles"])] == [1, 1, 1, 0, 0, 0]
+    assert "6-leg" not in html and "8-leg" not in html and "<h2>Parlays</h2>" not in html
+    assert "The best 3-leg parlay is rebuilt before each time block" in html and "The parlay\u2019s chance treats its games as independent." in html
+    assert 'the top single bets and the best 3-leg parlay against the current lines' in html
+    small = bets.best(rows[:2], lm)
+    page = site.bets_page(small, "x", "now", {})
+    assert small["parlays"] == {3: None} and "<h3>No parlay right now</h3>Only 2 bets qualify right now, not enough for 3 legs." in page
+    assert "Only 1 bet qualifies right now, not enough for 3 legs." in site.bets_page(bets.best(rows[:1], lm), "x", "now", {})
+    none = site.bets_page(bets.best([], {}), "x", "now", {})
+    assert "No qualifying bets" in none and "No bets qualify right now, not enough for 3 legs." in none
+    # the method page says the same thing the Best Bets page does
+    how = site.model_page("now")
+    assert "The top three are also listed together as one three-leg parlay; a parlay needs every leg to win" in how
+    # more sizes can be listed again and the page goes back to a card for each
+    monkeypatch.setattr(bets, "PARLAY_SIZES", (3, 6, 8))
+    three = bets.best(rows, lm)
+    html = site.bets_page(three, "Monday, Nov 2", "now", {})
+    assert three["parlays"][8] is not None and "<h2>Parlays</h2>" in html and html.count('<div class="card">') == 3
+    assert "<h3>3-leg parlay</h3>" in html and "<h3>8-leg parlay</h3>" in html and '<div class="cards">' in html
+    assert "the top single bets and 3, 6 and 8-leg parlays against the current lines" in html
+    assert "Parlays built from the same bets are listed too; a parlay needs every leg to win" in site.model_page("now")
 
 
 def test_blend_fades_last_season_in():
@@ -530,7 +553,7 @@ def test_blend_fades_last_season_in():
             "C": {"rating": 0.90, "ppg": 60.0, "name": "C"}}
     cur = {"A": {"rating": 1.20, "ppg": 90.0, "name": "A"}, "B": {"rating": 1.10, "ppg": 80.0, "name": "B"},
            "D": {"rating": 1.05, "ppg": 75.0, "name": "D"}}
-    out = model.blend(prev, cur, {"A": 5, "B": 40, "D": 2}, n_full=20)
+    out = model.blend(prev, cur, {"A": 5, "B": 40, "D": 2}, n_full=20, n_total=20)       # one clock for both, as it was until Nov 28, 2026
     assert out["A"]["rating"] == pytest.approx(1.05) and out["A"]["ppg"] == pytest.approx(75) and out["A"]["blend"] == 0.25
     assert out["B"]["blend"] == 1.0 and out["B"]["rating"] == 1.10          # 40 games: all this season
     assert out["C"]["rating"] == 0.90 and out["C"]["blend"] == 0.0           # hasn't played yet: last season
@@ -543,8 +566,50 @@ def test_blend_fades_last_season_in():
     assert model.blend({}, cur, {"D": 2}, n_full=20)["D"]["rating"] == 1.05             # nothing to stand in with
 
 
-def test_best_bets_book_lock_and_grade(tmp_path):
+def test_the_total_goes_by_this_season_sooner_than_the_rating():
+    # Nov 28, 2026: the scoring level behind the projected total counts fully after TOTAL_BLEND_GAMES
+    # games, the rating after BLEND_GAMES. Nothing else about the rating moves.
+    assert (config.BLEND_GAMES, config.TOTAL_BLEND_GAMES) == (20, 8)
+    prev = {"A": {"rating": 1.00, "raw_rating": 0.98, "sos": 0.02, "offense": 0.5, "defense": 0.5, "ppg": 70.0, "name": "A"},
+            "B": {"rating": 1.10, "raw_rating": 1.10, "sos": 0.0, "offense": 0.6, "defense": 0.5, "ppg": 80.0, "name": "B"},
+            "C": {"rating": 0.90, "raw_rating": 0.90, "sos": 0.0, "offense": 0.4, "defense": 0.5, "ppg": 60.0, "name": "C"}}
+    cur = {"A": {"rating": 1.20, "raw_rating": 1.16, "sos": 0.04, "offense": 0.6, "defense": 0.6, "ppg": 90.0, "name": "A"},
+           "B": {"rating": 1.00, "raw_rating": 1.00, "sos": 0.0, "offense": 0.5, "defense": 0.5, "ppg": 60.0, "name": "B"},
+           "D": {"rating": 1.05, "raw_rating": 1.05, "sos": 0.0, "offense": 0.5, "defense": 0.55, "ppg": 75.0, "name": "D"}}
+    gp = {"A": 5, "B": 8, "D": 2}
+    out = model.blend(prev, cur, gp)                                             # both clocks from config
+    old = model.blend(prev, cur, gp, n_total=config.BLEND_GAMES)                 # the total on the rating's clock
+    assert out["A"]["ppg"] == pytest.approx(0.375 * 70 + 0.625 * 90) and old["A"]["ppg"] == pytest.approx(0.75 * 70 + 0.25 * 90)
+    assert out["B"]["ppg"] == 60.0 and old["B"]["ppg"] == pytest.approx(0.6 * 80 + 0.4 * 60)     # 8 games: all this season
+    assert out["C"]["ppg"] == 60.0                                                             # hasn't played: last season's
+    # a team new to Division I fades in from the stand-in's middle-of-the-pack scoring on the same faster clock
+    assert out["D"]["ppg"] == pytest.approx(0.75 * 70 + 0.25 * 75) and out["D"]["new_team"] is True
+    for t in ("A", "B", "D"):                                                    # the rating side is exactly what it was
+        for k in ("rating", "raw_rating", "sos", "offense", "defense", "blend"):
+            assert out[t][k] == old[t][k], (t, k)
+    assert out["A"]["blend"] == 0.25 and out["A"]["rating"] == pytest.approx(1.05)
+    assert model.blend(prev, cur, {"A": 30})["A"]["ppg"] == 90.0 and model.blend(prev, cur, {})["A"]["ppg"] == 70.0
+    # the projected total is the two teams' scoring levels added; the margin and the pick do not change
+    game = {"away_id": "A", "home_id": "B", "away": "A", "home": "B"}
+    new_p, old_p = model.predict(game, out), model.predict(game, old)
+    assert new_p["total"] == pytest.approx(0.375 * 70 + 0.625 * 90 + 60) and old_p["total"] == pytest.approx(75 + 72)
+    assert (new_p["pick"], new_p["margin"], new_p["differential"]) == (old_p["pick"], old_p["margin"], old_p["differential"])
+    # a setup without the new setting keeps one clock for both
+    saved = config.TOTAL_BLEND_GAMES
+    del config.TOTAL_BLEND_GAMES
+    try:
+        assert model.blend(prev, cur, gp)["A"]["ppg"] == pytest.approx(75)
+    finally:
+        config.TOTAL_BLEND_GAMES = saved
+    how = site.model_page("now")
+    assert ("The total switches over to this season faster than the rating does: once a team has played 8 games it goes by "
+            "this season\u2019s scoring alone. Tested on the first 1,200 games of the 2026-27 season, that came closer to the "
+            "final scores than waiting 20 games.") in how and "from game 20 on last season is gone." in how
+
+
+def test_best_bets_book_lock_and_grade(tmp_path, monkeypatch):
     import bets
+    monkeypatch.setattr(config, "SHOW_BETS_RECORD", True)                 # the page with its record showing
     spread = {"kind": "Spread", "side": "away", "num": "31.5", "label": "Mercyhurst +31.5"}
     assert bets.grade_bet(spread, 50, 80) == "W" and bets.grade_bet(spread, 50, 82) == "L"
     assert bets.grade_bet(dict(spread, num="30"), 50, 80) == "P"
@@ -943,8 +1008,9 @@ def _book_row(rank, **kw):
     return b
 
 
-def test_best_bets_rows_follow_their_games():
+def test_best_bets_rows_follow_their_games(monkeypatch):
     import bets
+    monkeypatch.setattr(config, "SHOW_BETS_RECORD", True)                 # the page with its record showing
     teams = {"1": {"espn": "2547"}, "2": {"espn": "2856"}, "3": {"espn": "356"}, "4": {"espn": "150"}}
     book = [_book_row(1, kind="Spread", label="Home St +9.5", num="9.5", odds="-110"),
             _book_row(2, kind="Total", side="under", label="Under 163.5", num="163.5", odds="-110", away_id="3", home_id="4"),
@@ -1099,7 +1165,9 @@ def test_night_score_updates(tmp_path, monkeypatch):
     assert (r["away_pts"], r["home_pts"], r["pick_correct"], r["fh_correct"]) == ("60", "75", "1", "1")
     assert bets.load_book(tmp_path / "bets.csv")[0]["result"] == "W"
     bets_html = (docs / "bets.html").read_text()
-    assert '<span class="res W big">W</span><small class="fin">Final 60-75</small>' in bets_html and "final: 1-0" in bets_html
+    assert '<span class="res W big">W</span><small class="fin">Final 60-75</small>' in bets_html
+    # the record is off the page (config.SHOW_BETS_RECORD), so no tally; the bet above was still graded and saved
+    assert config.SHOW_BETS_RECORD is False and "final: 1-0" not in bets_html and "<span>locked in at 8:45 AM CT</span>" in bets_html
     assert 'data-res="W"' in bets_html and 'data-day="2026-11-09"' in bets_html
     # the Today page's Game of the day is still that bet's game (now off the list of open games), with its result
     card = (docs / "index.html").read_text().split('<section class="gotd"')[1].split("</section>")[0]
@@ -2400,8 +2468,9 @@ def test_units_break_even_and_closing_value():
     assert (bets.MARGIN_SD, bets.TOTAL_SD) == (11.3, 16.8)
 
 
-def test_bets_page_shows_units_the_break_even_mark_and_the_closing_line():
+def test_bets_page_shows_units_the_break_even_mark_and_the_closing_line(monkeypatch):
     import bets
+    monkeypatch.setattr(config, "SHOW_BETS_RECORD", True)                 # the page with its record showing
     lost = [_audit_bet("Spread", "home", -3.5, -110, "W", date="2026-11-22"), _audit_bet("Total", "under", 150.5, -110, "L", "4", "5", "2026-11-22"),
             _audit_bet("Total", "over", 140.5, -110, "L", "6", "7", "2026-11-22")]
     empty = bets.best([], {})
@@ -2421,6 +2490,63 @@ def test_bets_page_shows_units_the_break_even_mark_and_the_closing_line():
     against = site.bets_page(empty, "Monday, Nov 23", "now", {}, lost, "2026-11-23", clv=dict(many, points=-0.3))
     assert "an average of 0.3 points against the bets." in against
     assert site.bets_page(empty, "Monday, Nov 23", "now", {}, [], "2026-11-23").count("units, 1 a bet") == 0     # no record yet: no tiles
+
+
+def test_the_bets_record_is_off_the_page_and_one_setting_brings_it_back(monkeypatch, tmp_path):
+    # Nov 28, 2026: the Best Bets record came off the page. It is hidden, not dropped: every bet is still
+    # locked and graded in data/bets.csv, and config.SHOW_BETS_RECORD = True shows all of it again.
+    import bets
+    assert config.SHOW_BETS_RECORD is False
+    teams = {"1": {"espn": "2547"}, "2": {"espn": "2856"}, "3": {"espn": "356"}, "4": {"espn": "150"}}
+    book = [_book_row(1, kind="Spread", label="Home St +9.5", num="9.5", odds="-110"),
+            _book_row(2, kind="Total", side="under", label="Under 163.5", num="163.5", odds="-110", away_id="3", home_id="4", result="L"),
+            _book_row(3, kind="ML", side="away", label="Away U ML", result="W"),
+            _book_row(1, date="2026-11-16", label="Old ML", result="L"),
+            _book_row(2, date="2026-11-16", label="Old Spread", kind="Spread", num="-3.5", odds="-110", result="L")]
+    finals = {("2026-11-17", "1", "2"): "83-54", ("2026-11-17", "3", "4"): "90-80", ("2026-11-16", "1", "2"): "61-70"}
+    clv = {"n": 40, "beat": 12, "worse": 22, "same": 6, "points": -0.4}
+    empty = bets.best([], {})
+    html = site.bets_page(empty, "Tuesday, Nov 17", "now", teams, book, "2026-11-17", finals, clv=clv)
+    # nothing that adds the bets up is on the page (the page's script is looked at on its own below)...
+    assert html.count(site.BETS_JS) == 1
+    shown = html.replace(site.BETS_JS, "")
+    for gone in ('class="stats"', "units, 1 a bet", "season, ", "top bets yesterday", "top bets went", 'class="singles past"',
+                 "Old ML", "Old Spread", "Monday, Nov 16", "so far", "still to play", "final: ", 'id="bets-sub"',
+                 "Reading the record", "break even", "Closing lines:", "graded in public", "<b>0-2</b>", "<b>1-3</b>", "25%"):
+        assert gone not in shown, gone
+    # ...and today's bets are all still there, each with its own result, live score hooks and the script
+    assert "<h2>Today\u2019s top 3 single bets</h2><span>locked in at 8:45 AM CT</span>" in html
+    assert '<div class="singles" id="bets-live" data-day="2026-11-17">' in html and site.BETS_JS in html
+    assert 'data-ea="2547" data-eh="2856" data-kind="Spread" data-side="home" data-num="9.5" data-res=""' in html
+    assert '<span class="res L big">L</span><small class="fin">Final 90-80</small>' in html
+    assert '<span class="res W big">W</span><small class="fin">Final 83-54</small>' in html
+    assert "locked each morning before the games tip off." in html
+    # the page's script only ever writes a tally into the element that is no longer there
+    assert "sub=document.getElementById('bets-sub')" in site.BETS_JS and "if(sub&&w+l+p){" in site.BETS_JS
+    assert site.BETS_JS.count("sub.") == 1 and "if(sub&&w+l+p){const rec=w+'-'+l+(p?'-'+p:'');sub.textContent=" in site.BETS_JS
+    # behind the scenes nothing changed: the book locks, grades, saves and adds up exactly as before
+    assert bets.record(book) == (1, 3, 0) and bets.record(book, "2026-11-16") == (0, 2, 0)
+    assert bets.units(book) == pytest.approx(100 / 130 - 3)
+    row = {k: "" for k in ledger.FIELDS}
+    row.update(date="2026-11-17", away_id="1", home_id="2", away_pts="60", home_pts="75")
+    open_book = [dict(b) for b in book]
+    assert bets.grade_book(open_book, [row]) == 1 and open_book[0]["result"] == "W" and bets.record(open_book) == (2, 3, 0)
+    tomorrow = dict(site._from_book(_book_row(1, date="2026-11-18")), num=None)          # a moneyline: no number
+    assert bets.lock_day(open_book, "2026-11-18", [tomorrow], "Nov 18, 2026 03:23 AM CT") == 1
+    bets.save_book(open_book, tmp_path / "bets.csv")
+    assert [b["date"] for b in bets.load_book(tmp_path / "bets.csv")].count("2026-11-18") == 1
+    # one setting and the whole record is back, with the days it was hidden counted
+    monkeypatch.setattr(config, "SHOW_BETS_RECORD", True)
+    back = site.bets_page(empty, "Tuesday, Nov 17", "now", teams, book, "2026-11-17", finals, clv=clv)
+    for shown in ('<div class="stat loss"><b>0-2</b><span>top bets yesterday</span></div>', '<b>1-3</b><span>season, 25%</span>',
+                  "units, 1 a bet", '<span id="bets-sub">1-1 so far, 1 still to play</span>',
+                  "<h2>Monday, Nov 16</h2><span>top bets went 0-2</span>", 'class="singles past"', "Old ML", "Old Spread",
+                  "Reading the record: at \u2212110 a bet has to win 52.4% of the time just to break even",
+                  "Closing lines: of 40 graded spread and total bets", "an average of 0.4 points against the bets.", "graded in public."):
+        assert shown in back, shown
+    # a setup with no such setting (an older config.py) shows the record, as it always did
+    monkeypatch.delattr(config, "SHOW_BETS_RECORD")
+    assert "top bets yesterday" in site.bets_page(empty, "Tuesday, Nov 17", "now", teams, book, "2026-11-17", finals)
 
 
 # ---------------- Nov 2026 audit: Results is the last few days, each week has a page of its own ----------------

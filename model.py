@@ -160,15 +160,19 @@ def new_team_prior(prev, pct=None):
     return prior
 
 
-def blend(prev, cur, games_played, n_full=None):
+def blend(prev, cur, games_played, n_full=None, n_total=None):
     """Early-season ratings: last season's rating (prev) fades into this season's (cur) as a
     team plays games. weight on this season = min(1, GP / BLEND_GAMES). A team that hasn't
     played yet keeps last season's numbers. A team with no last season (new to Division I)
     fades in from new_team_prior() instead, so a handful of games, some of them against
     non-Division I opponents, can't make it look like a top team (West Florida, Nov 2026: picked
     by 47, 23 and 22 points in its first three D-I games and lost all three).
+    The scoring level behind the projected total ("ppg") fades in the same way on a faster clock
+    of its own, min(1, GP / TOTAL_BLEND_GAMES) (n_total; see config.py for why). "blend" in the
+    result is the rating's weight, the one the pages quote.
     Returns a new {team_id: rating dict}."""
     n_full = config.BLEND_GAMES if n_full is None else n_full
+    n_total = getattr(config, "TOTAL_BLEND_GAMES", n_full) if n_total is None else n_total
     stand_in = new_team_prior(prev)
     out = {}
     for tid in set(prev) | set(cur):
@@ -185,11 +189,14 @@ def blend(prev, cur, games_played, n_full=None):
             out[tid] = r
             continue
         a = stand_in if new else a
-        w = max(0.0, min(1.0, games_played.get(tid, 0) / n_full)) if n_full else 1.0
+        played = games_played.get(tid, 0)
+        w = max(0.0, min(1.0, played / n_full)) if n_full else 1.0
+        w_total = max(0.0, min(1.0, played / n_total)) if n_total else 1.0
         r = dict(b)
         for k in ("rating", "raw_rating", "sos", "offense", "defense", "ppg"):
             if k in a and k in b:
-                r[k] = (1 - w) * a[k] + w * b[k]
+                wk = w_total if k == "ppg" else w
+                r[k] = (1 - wk) * a[k] + wk * b[k]
         r["blend"] = w
         if new:
             r["new_team"] = True
