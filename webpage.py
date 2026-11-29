@@ -1450,7 +1450,12 @@ def model_page(stamp, facts=None):
         f'points of margin, a scale that was fitted to more than 2,400 real games. The home team then gets '
         f'{config.HOME_COURT_POINTS:g} points, which is what home teams have actually been worth this season. Nobody gets it at a neutral site.</p>'
         '<p>The projected total comes from how many points each team’s games usually produce: the average of what it scores and '
-        'what it allows, added for the two teams. Half the total goes to each side, the favorite gets half the margin added and '
+        'what it allows, added for the two teams. '
+        + (f'The total switches over to this season faster than the rating does: once a team has played {config.TOTAL_BLEND_GAMES} '
+           f'games it goes by this season’s scoring alone. Tested on the first 1,200 games of the 2026-27 season, that came closer '
+           f'to the final scores than waiting {config.BLEND_GAMES} games. '
+           if getattr(config, "TOTAL_BLEND_GAMES", config.BLEND_GAMES) != config.BLEND_GAMES else "")
+        + 'Half the total goes to each side, the favorite gets half the margin added and '
         f'the underdog has it taken away. The first-half pick is the same side, leading at the break by '
         f'{100 * config.FIRST_HALF_SHARE:.0f}% of the projected final margin.</p>'
         + _example_block(f.get("example")) +
@@ -1474,7 +1479,9 @@ def model_page(stamp, facts=None):
         'because that usually means bad data rather than a bargain. Each game can put only its best bet on the list.</p>'
         f'<p>The day’s top {bets.SINGLES} single bets are locked once most of the day’s games have a line, and they are graded '
         'won, lost or push from the final score like every other pick. The game behind the top bet is the Game of the day. '
-        'Parlays built from the same bets are listed too; a parlay needs every leg to win, so it loses far more often than a single bet.</p>'
+        + ('The top three are also listed together as one three-leg parlay' if tuple(bets.PARLAY_SIZES) == (3,)
+           else 'Parlays built from the same bets are listed too')
+        + '; a parlay needs every leg to win, so it loses far more often than a single bet.</p>'
 
         '<h2>Locked, graded, never edited</h2>'
         '<p>A pick only means something if it cannot be changed afterward. Each pick is written to a public record the moment '
@@ -2176,6 +2183,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()});
 
 
 CLV_MIN_BETS = 20        # the closing-line sentence appears once this many graded bets have a closing line
+ONE_CARD = ' style="grid-template-columns:minmax(0,560px)"'       # the Best Bets page's single parlay card
 
 
 def _clv_note(clv):
@@ -2211,10 +2219,17 @@ def bets_page(best, date_label, stamp, teams=None, book=None, date_iso="", final
 
     def pct(w, l):
         return f"{100 * w / (w + l):.0f}%" if w + l else "\u2014"
+    # config.SHOW_BETS_RECORD off: no tallies anywhere on the page (the tiles, today's running count,
+    # yesterday's graded list, the note on reading the record). The book itself is untouched: bets are
+    # still locked and graded in data/bets.csv, and each of today's bets still shows its own W / L.
+    show = getattr(config, "SHOW_BETS_RECORD", True)
+    sizes = tuple(best["parlays"])
+    one = sizes[0] if len(sizes) == 1 else 0                 # the page offers a single parlay of this many legs
+    words = {2: "two", 3: "three", 4: "four", 5: "five", 6: "six"}
     yw, yl, yp = B.record(book, yday) if yday else (0, 0, 0)
     sw, sl, sp = B.record(book)
     stats = ""
-    if sw + sl + sp:
+    if show and sw + sl + sp:
         ylabel = "yesterday" if yday and date_iso and (datetime.fromisoformat(date_iso) - datetime.fromisoformat(yday)).days == 1 \
             else datetime.fromisoformat(yday).strftime("%a %b %-d").replace(" 0", " ") if yday else "last day"
         # the record alone flatters: at -110 a bet has to win 52.4% of the time to break even, so the
@@ -2229,20 +2244,25 @@ def bets_page(best, date_label, stamp, teams=None, book=None, date_iso="", final
     hero = ('<section class="hero"><div><h1>Best Bets</h1>'
             f'<p>{escape(date_label)}. The model\u2019s projections against the current lines. The top single bets lock in '
             f'each morning; each one shows the live score while its game is on and is graded the minute it ends. '
-            f'Parlays rebuild before each time block from games that haven\u2019t tipped off. Times are Central.</p></div>{stats}</section>')
+            + (f'The best {one}-leg parlay is rebuilt' if one else 'Parlays rebuild')
+            + f' before each time block from games that haven\u2019t tipped off. Times are Central.</p></div>{stats}</section>')
     singles = best["singles"]
     if today_book:
         done = sum(1 for b in today_book if b.get("result"))
         # "Nov 18, 2026 03:23 AM CT" -> "locked in at 3:23 AM CT" (this used to show the year as well)
         at = re.search(r"(\d{1,2}:\d{2} [AP]M(?: CT)?)$", today_book[0].get("locked_at") or "")
         sub = "locked in at " + escape(at.group(1).lstrip("0")) if at else "locked in"
-        if done:
+        if done and show:
             tw, tl, tp = B.record([b for b in book if b["date"] == date_iso])
             sub = f"{rec(tw, tl, tp)} so far, {len(today_book) - done} still to play" if done < len(today_book) else f"final: {rec(tw, tl, tp)}"
         # these rows follow their games in the visitor's browser (BETS_JS): live score while a game is
         # on, W/L at the final, without waiting for the next build
         rows = "".join(_single(i, b, teams, _status(b, final_of(b)), live=True) for i, b in enumerate(today_book, 1))
-        single_html = (f'<div class="sect"><h2>Today\u2019s top {len(today_book)} single bets</h2><span id="bets-sub">{sub}</span></div>'
+        # the page's script writes the running count into the element with this id; with the record off
+        # there is no such element, so the script has nowhere to put a count and the line stays as built
+        sub_id = ' id="bets-sub"' if show else ""
+        single_html = (f'<div class="sect"><h2>Today\u2019s top {len(today_book)} single bets</h2>'
+                       f'<span{sub_id}>{sub}</span></div>'
                        f'<div class="singles" id="bets-live" data-day="{escape(date_iso)}">{rows}</div>')
     elif singles:
         rows = "".join(_single(i, b, teams) for i, b in enumerate(singles, 1))
@@ -2251,7 +2271,7 @@ def bets_page(best, date_label, stamp, teams=None, book=None, date_iso="", final
     else:
         single_html = ('<div class="empty"><b>No qualifying bets right now</b>Lines usually post by late morning, '
                        'or every game today has already tipped off.</div>')
-    if yday_book:
+    if yday_book and show:
         ylab = datetime.fromisoformat(yday).strftime("%A, %b %-d")
         rows = "".join(_single(i, b, teams, _status(b, final_of(b))) for i, b in enumerate(yday_book, 1))
         single_html += (f'<div class="sect"><h2>{escape(ylab)}</h2><span>top bets went {rec(yw, yl, yp)}</span></div>'
@@ -2259,30 +2279,40 @@ def bets_page(best, date_label, stamp, teams=None, book=None, date_iso="", final
     cards = []
     for n, pl in best["parlays"].items():
         if not pl:
-            cards.append(f'<div class="card none"><h3>{n}-leg parlay</h3>Only {best["pool"]} bet'
-                         f'{"" if best["pool"] == 1 else "s"} qualify right now, not enough for {n} legs.</div>')
+            pool = best["pool"]
+            have = "No bets qualify" if not pool else "Only 1 bet qualifies" if pool == 1 else f"Only {pool} bets qualify"
+            cards.append(f'<div class="card none"><h3>{"No parlay right now" if one else f"{n}-leg parlay"}</h3>{have} right now, '
+                         f'not enough for {n} legs.</div>')
             continue
         legs = "".join(f'<li>{_bet_disc(b, teams)}<div><b>{escape(b["label"])}</b><small>{_bet_where(b, teams)}'
                        f' \u00b7 {B.fmt_odds(b["odds"])}</small></div><span class="p">{b["chance"] * 100:.0f}%</span></li>'
                        for b in pl["legs"])
-        cards.append(f'<div class="card"><header><h3>{n}-leg parlay</h3><div class="od">{B.fmt_odds(pl["odds"])}</div>'
+        cards.append(f'<div class="card"><header><h3>{f"All {words.get(n, n)} have to win" if one else f"{n}-leg parlay"}</h3>'
+                     f'<div class="od">{B.fmt_odds(pl["odds"])}</div>'
                      f'<div class="cs">Model chance <b>{pl["chance"] * 100:.1f}%</b> \u00b7 $10 pays <b>${10 * pl["decimal"]:,.2f}</b></div>'
                      f'</header><ol>{legs}</ol></div>')
-    parlay_html = ('<div class="sect"><h2>Parlays</h2><span>The top bets, one per game</span></div>'
-                   f'<div class="cards">{"".join(cards)}</div>')
+    parlay_html = ((f'<div class="sect"><h2>Best {one}-leg parlay</h2><span>The top {words.get(one, one)} bets, one per game</span></div>'
+                    if one else '<div class="sect"><h2>Parlays</h2><span>The top bets, one per game</span></div>')
+                   # a lone card keeps a readable width on a wide screen. The width is set on the element, not in the
+                   # shared stylesheet: that is copied into every page, and one new rule there re-saves the whole site.
+                   + f'<div class="cards"{ONE_CARD if one else ""}>{"".join(cards)}</div>') if cards else ""
     note = (f'<p class="note">How these are picked: each game\u2019s moneyline, spread and over/under are scored by the '
             f'model\u2019s chance of winning them, based on how far off its projections usually are. A bet needs at least a '
             f'{B.MIN_CHANCE * 100:.0f}% model chance and has to beat its price by {B.MIN_EDGE * 100:.0f}+ points; each game\u2019s best one makes the list, ranked by edge '
             f'(model chance minus the chance the odds imply). Spread and total bets assume the usual {B.fmt_odds(B.STD_ODDS)} odds, '
-            'so check your book\u2019s price. Parlay chances treat the games as independent. These are model estimates, not sure things.</p>'
-            f'<p class="note">Reading the record: at {B.fmt_odds(B.STD_ODDS)} a bet has to win {100 * B.break_even():.1f}% of the time just to break '
-            'even, so a winning record can still lose money. The units figure counts one unit on every graded bet at its listed price.'
-            + _clv_note(clv) + '</p>')
+            'so check your book\u2019s price. '
+            + ('The parlay\u2019s chance treats its games as independent. ' if one else 'Parlay chances treat the games as independent. ' if sizes else '')
+            + 'These are model estimates, not sure things.</p>'
+            + (f'<p class="note">Reading the record: at {B.fmt_odds(B.STD_ODDS)} a bet has to win {100 * B.break_even():.1f}% of the time just to break '
+               'even, so a winning record can still lose money. The units figure counts one unit on every graded bet at its listed price.'
+               + _clv_note(clv) + '</p>' if show else ""))
     short = _short_date(date_iso)
     return page(f'College Basketball Best Bets Today{", " + short if short else ""} | {config.SITE_NAME}', "bets.html",
                 hero + single_html + parlay_html + note + (BETS_JS if today_book else ""), stamp,
-                "Today\u2019s college basketball best bets from the model: the top single bets and 3, 6 and 8-leg parlays "
-                "against the current lines, locked each morning and graded in public.")
+                "Today\u2019s college basketball best bets from the model: the top single bets"
+                + (f" and the best {one}-leg parlay" if one else " and " + ", ".join(str(n) for n in sizes[:-1]) + f" and {sizes[-1]}-leg parlays"
+                   if len(sizes) > 1 else "")
+                + " against the current lines, locked each morning" + (" and graded in public." if show else " before the games tip off."))
 
 
 LIVE_CSS = """

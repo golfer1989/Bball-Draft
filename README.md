@@ -44,6 +44,15 @@ adjusted for the strength of the schedule, last season's rating fades out over a
 between two ratings plus home court becomes a projected margin and score. The full account, written from the code, is
 the site's [How the model works](https://tipoffedge.com/model.html) page.
 
+The projected total uses the same blend on a faster clock: after 8 games it goes by this season's scoring alone.
+
+## What is switched off
+
+The Best Bets page shows the day's top six single bets and one three-leg parlay. Its record (the win-loss tiles, the
+units figure, the running count and yesterday's graded bets) has been off the page since Nov 28, 2026. Nothing was
+dropped: every day's bets are still locked and graded in `data/bets.csv`. To show the record again, with the days it
+was hidden included, change one line in `config.py` to `SHOW_BETS_RECORD = True`.
+
 ## Checking a change
 
 ```

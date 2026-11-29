@@ -37,6 +37,14 @@ OU_EDGE_POINTS = 10
 # Set to False to hide them again (the per-game results always show).
 SHOW_RESULTS_STATS = True
 
+# The Best Bets record on the Best Bets page: the win-loss tiles at the top (yesterday, the season,
+# units), the running count of today's bets, yesterday's graded list and the note on reading the
+# record. Hidden from Nov 28, 2026. Nothing is lost while it is off: the day's top bets are still
+# locked every morning and graded in data/bets.csv exactly as before, and each of today's bets
+# still shows its own W or L when its game ends. Set this to True and the whole record is back
+# on the page, with every day it was hidden included.
+SHOW_BETS_RECORD = False
+
 # First-half pick = the full-game pick, and the projected halftime lead = this share of the
 # projected final margin. (The old method, each team's first-half scoring over its last three
 # games, went 316-177; replayed with today's settings, the full-game pick led at the half in
@@ -48,6 +56,17 @@ FIRST_HALF_SHARE = 0.55
 # rosters that changed over the summer take over gradually instead of a 3-game sample
 # of mismatches replacing a full season at once.
 BLEND_GAMES = 20
+# The projected total leans on this season sooner than the rating does: how many points a team's
+# games produce this season counts fully after this many games (the rating takes BLEND_GAMES).
+# Until Nov 28, 2026 the total used BLEND_GAMES as well, and with seven games played it was still
+# two thirds last season. Replayed on all 1,220 games of Nov 2-28, each from that morning's data,
+# 8 games in place of 20 took the average miss on the total from 13.64 to 13.40 points for
+# Nov 2-22 and from 14.96 to 14.59 for Nov 23-28 (the betting line: 13.13 and 13.66). Anything
+# from 6 to 10 games did about as well; 15, 20 and 30 were worse in both stretches. The same test
+# on the margin found nothing to gain: 20 games is at or near the best there, so the rating keeps it.
+# What this does not do is beat the line: run through this code on the six mornings of Nov 23-28,
+# the Best Bets would have gone 12-24 with either setting.
+TOTAL_BLEND_GAMES = 8
 # A team new to Division I has no last season to fade from. It starts from the numbers of the
 # team at this percentile of last season's ratings (10 = near the bottom) and earns its way
 # up over BLEND_GAMES like everyone else.

@@ -1,4 +1,4 @@
-"""Best Bets: single bets and 3/6/8-leg parlays from the model's projections vs the current lines.
+"""Best Bets: single bets and one three-leg parlay from the model's projections vs the current lines.
 
 The model's margins don't always come out the same size as the betting spreads (before the Nov 17,
 2026 schedule-strength change they ran about two-thirds the size in mismatches, so a 30-point
@@ -36,7 +36,10 @@ MAX_SPREAD = 10.0        # no spread bets on lines this big or bigger: early sea
                          # blowouts (underdogs it liked on 10+ point lines covered 65 of 155, 42%)
 MAX_DISAGREE = 20.0      # if the calibrated model and the line differ by more than this many points the
                          # data is suspect (new D-I teams, wrong stats), so the game gets no bets
-PARLAY_SIZES = (3, 6, 8)
+# One parlay: the day's three best bets together. The 6-leg and 8-leg parlays came off the page on
+# Nov 28, 2026 (Cory's call): with legs that win about half the time, an 8-leg parlay hits once in
+# 140 to 250 tries. List more sizes here and the page shows a card for each again.
+PARLAY_SIZES = (3,)
 SINGLES = 6
 SMALL_SLATE_SCALE = 1.0  # margin factor on days with fewer than 15 lined games (see calibrate)
 MIN_SCALE = 0.7          # lowest factor a slate may fit
@@ -313,7 +316,8 @@ def parlay(legs):
 
 
 def best(rows, line_map, cal_rows=None):
-    """{"singles": [...], "parlays": {3: parlay or None, 6: ..., 8: ...}, "pool": n qualifying}.
+    """{"singles": [...], "parlays": {3: parlay or None}, "pool": n qualifying} (one parlay size since
+    Nov 28, 2026; PARLAY_SIZES can list more and the page shows a card for each).
     rows = games still open for betting; cal_rows = the whole day's slate (for calibrate)."""
     cal = calibrate(cal_rows if cal_rows is not None else rows, line_map)
     pool = ranked(rows, line_map, cal)
