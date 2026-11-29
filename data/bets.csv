@@ -147,3 +147,9 @@ date,rank,kind,side,label,odds,chance,edge,num,away_id,home_id,away,home,when,lo
 2026-11-28,4,ML,home,Purdue Fort Wayne ML,-135,0.662,0.087,,356,237,Wofford,Purdue Fort Wayne,"Nov 28, 2026 1:00 PM ET","Nov 28, 2026 03:23 AM CT",W
 2026-11-28,5,Total,under,Under 157.5,-110,0.609,0.086,157.5,30,2,Brown,Air Force,"Nov 28, 2026 3:00 PM ET","Nov 28, 2026 03:23 AM CT",W
 2026-11-28,6,Total,under,Under 162.5,-110,0.602,0.078,162.5,7,101,Alcorn State,Georgia Tech,"Nov 28, 2026 1:00 PM ET","Nov 28, 2026 03:23 AM CT",L
+2026-11-29,1,ML,home,Hofstra ML,-125,0.673,0.117,,337,110,Vermont,Hofstra,"Nov 29, 2026 2:30 PM ET","Nov 29, 2026 03:23 AM CT",
+2026-11-29,2,Total,under,Under 170.5,-110,0.613,0.089,170.5,241,13,Rice,Arkansas State,"Nov 29, 2026 2:00 PM ET","Nov 29, 2026 03:23 AM CT",
+2026-11-29,3,Total,under,Under 172.5,-110,0.589,0.065,172.5,290,218,Tennessee State,Oklahoma State,"Nov 29, 2026 3:00 PM ET","Nov 29, 2026 03:23 AM CT",
+2026-11-29,4,Total,over,Over 128.5,-110,0.584,0.060,128.5,166,55,Merrimack,Colgate,"Nov 29, 2026 12:00 PM ET","Nov 29, 2026 03:23 AM CT",
+2026-11-29,5,Spread,away,Dayton +6.5,-110,0.584,0.060,6.5,64,163,Dayton,Memphis,"Nov 29, 2026 1:00 PM ET","Nov 29, 2026 03:23 AM CT",
+2026-11-29,6,Total,over,Over 127.5,-110,0.576,0.053,127.5,123,31,Iona,Bryant,"Nov 29, 2026 4:00 PM ET","Nov 29, 2026 03:23 AM CT",
