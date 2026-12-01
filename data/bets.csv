@@ -154,7 +154,7 @@ date,rank,kind,side,label,odds,chance,edge,num,away_id,home_id,away,home,when,lo
 2026-11-29,5,Spread,away,Dayton +6.5,-110,0.584,0.060,6.5,64,163,Dayton,Memphis,"Nov 29, 2026 1:00 PM ET","Nov 29, 2026 03:23 AM CT",W
 2026-11-29,6,Total,over,Over 127.5,-110,0.576,0.053,127.5,123,31,Iona,Bryant,"Nov 29, 2026 4:00 PM ET","Nov 29, 2026 03:23 AM CT",W
 2026-11-30,1,ML,home,Fairleigh Dickinson ML,-155,0.690,0.082,,24,84,Binghamton,Fairleigh Dickinson,"Nov 30, 2026 7:00 PM ET","Nov 30, 2026 03:23 AM CT",W
-2026-11-30,2,Spread,home,Evansville −8.5,-110,0.587,0.063,-8.5,50,82,Chicago State,Evansville,"Nov 30, 2026 8:00 PM ET","Nov 30, 2026 03:23 AM CT",
-2026-11-30,3,Total,over,Over 142.5,-110,0.571,0.047,142.5,179,10,Montana,Arizona State,"Nov 30, 2026 9:00 PM ET","Nov 30, 2026 03:23 AM CT",
+2026-11-30,2,Spread,home,Evansville −8.5,-110,0.587,0.063,-8.5,50,82,Chicago State,Evansville,"Nov 30, 2026 8:00 PM ET","Nov 30, 2026 03:23 AM CT",L
+2026-11-30,3,Total,over,Over 142.5,-110,0.571,0.047,142.5,179,10,Montana,Arizona State,"Nov 30, 2026 9:00 PM ET","Nov 30, 2026 03:23 AM CT",L
 2026-11-30,4,Total,over,Over 140.5,-110,0.558,0.034,140.5,366,176,Lindenwood,Missouri State,"Nov 30, 2026 8:00 PM ET","Nov 30, 2026 03:23 AM CT",W
 2026-11-30,5,Total,over,Over 135.5,-110,0.556,0.033,135.5,349,112,Western Illinois,Houston Christian,"Nov 30, 2026 8:00 PM ET","Nov 30, 2026 03:23 AM CT",W
