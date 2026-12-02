@@ -164,3 +164,9 @@ date,rank,kind,side,label,odds,chance,edge,num,away_id,home_id,away,home,when,lo
 2026-12-01,4,Spread,home,Colorado −8.5,-110,0.587,0.063,-8.5,327,56,UTEP,Colorado,"Dec 1, 2026 9:00 PM ET","Dec 01, 2026 03:23 AM CT",W
 2026-12-01,5,Total,over,Over 130.5,-110,0.585,0.061,130.5,71,219,Drexel,Old Dominion,"Dec 1, 2026 7:00 PM ET","Dec 01, 2026 03:23 AM CT",L
 2026-12-01,6,Spread,away,New Haven +1.5,-110,0.582,0.058,1.5,1507,67,New Haven,Delaware State,"Dec 1, 2026 7:30 PM ET","Dec 01, 2026 03:23 AM CT",L
+2026-12-02,1,ML,home,Delaware ML,-250,0.807,0.093,,32,66,Bucknell,Delaware,"Dec 2, 2026 7:00 PM ET","Dec 02, 2026 03:23 AM CT",
+2026-12-02,2,Spread,home,South Carolina Upstate +4.5,-110,0.613,0.089,4.5,99,268,Georgia Southern,South Carolina Upstate,"Dec 2, 2026 7:00 PM ET","Dec 02, 2026 03:23 AM CT",
+2026-12-02,3,Total,over,Over 140.5,-110,0.611,0.087,140.5,119,77,Illinois State,Eastern Illinois,"Dec 2, 2026 8:00 PM ET","Dec 02, 2026 03:23 AM CT",
+2026-12-02,4,Total,over,Over 146.5,-110,0.608,0.084,146.5,325,78,UT Martin,Eastern Kentucky,"Dec 2, 2026 7:00 PM ET","Dec 02, 2026 03:23 AM CT",
+2026-12-02,5,ML,away,Winthrop ML,-130,0.644,0.079,,354,267,Winthrop,South Carolina State,"Dec 2, 2026 7:00 PM ET","Dec 02, 2026 03:23 AM CT",
+2026-12-02,6,Total,over,Over 142.5,-110,0.591,0.067,142.5,43,113,Central Arkansas,Houston,"Dec 2, 2026 8:00 PM ET","Dec 02, 2026 03:23 AM CT",
