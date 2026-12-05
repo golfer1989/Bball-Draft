@@ -182,7 +182,7 @@ date,rank,kind,side,label,odds,chance,edge,num,away_id,home_id,away,home,when,lo
 2026-12-04,4,Total,under,Under 143.5,-110,0.561,0.037,143.5,155,83,Manhattan,Fairfield,"Dec 4, 2026 7:00 PM ET","Dec 04, 2026 02:59 AM CT",L
 2026-12-05,1,Spread,home,Northern Colorado +1.5,-110,0.626,0.102,1.5,80,207,Eastern Washington,Northern Colorado,"Dec 5, 2026 4:00 PM ET","Dec 05, 2026 03:23 AM CT",
 2026-12-05,2,ML,home,Southern Utah ML,-155,0.707,0.099,,345,276,Weber State,Southern Utah,"Dec 5, 2026 8:30 PM ET","Dec 05, 2026 03:23 AM CT",
-2026-12-05,3,Spread,home,Gardner-Webb +9.5,-110,0.620,0.096,9.5,362,94,Queens University,Gardner-Webb,"Dec 5, 2026 1:00 PM ET","Dec 05, 2026 03:23 AM CT",
+2026-12-05,3,Spread,home,Gardner-Webb +9.5,-110,0.620,0.096,9.5,362,94,Queens University,Gardner-Webb,"Dec 5, 2026 1:00 PM ET","Dec 05, 2026 03:23 AM CT",L
 2026-12-05,4,Spread,away,Michigan +5.5,-110,0.610,0.086,5.5,170,150,Michigan,Louisville,"Dec 5, 2026 12:00 PM ET","Dec 05, 2026 03:23 AM CT",W
-2026-12-05,5,ML,home,Lindenwood ML,-112,0.609,0.081,,221,366,Omaha,Lindenwood,"Dec 5, 2026 2:00 PM ET","Dec 05, 2026 03:23 AM CT",
-2026-12-05,6,Total,under,Under 156.5,-110,0.599,0.075,156.5,60,55,Cornell,Colgate,"Dec 5, 2026 2:00 PM ET","Dec 05, 2026 03:23 AM CT",
+2026-12-05,5,ML,home,Lindenwood ML,-112,0.609,0.081,,221,366,Omaha,Lindenwood,"Dec 5, 2026 2:00 PM ET","Dec 05, 2026 03:23 AM CT",L
+2026-12-05,6,Total,under,Under 156.5,-110,0.599,0.075,156.5,60,55,Cornell,Colgate,"Dec 5, 2026 2:00 PM ET","Dec 05, 2026 03:23 AM CT",W
