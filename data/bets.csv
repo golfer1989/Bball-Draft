@@ -176,7 +176,7 @@ date,rank,kind,side,label,odds,chance,edge,num,away_id,home_id,away,home,when,lo
 2026-12-03,4,Spread,home,Portland State −5.5,-110,0.587,0.063,-5.5,80,231,Eastern Washington,Portland State,"Dec 3, 2026 10:00 PM ET","Dec 03, 2026 03:23 AM CT",W
 2026-12-03,5,ML,home,Green Bay ML,-125,0.617,0.061,,208,105,Northern Illinois,Green Bay,"Dec 3, 2026 7:30 PM ET","Dec 03, 2026 03:23 AM CT",L
 2026-12-03,6,Total,under,Under 162.5,-110,0.574,0.050,162.5,269,203,South Dakota,North Florida,"Dec 3, 2026 7:00 PM ET","Dec 03, 2026 03:23 AM CT",W
-2026-12-04,1,ML,home,Canisius ML,-162,0.669,0.051,,243,42,Rider,Canisius,"Dec 4, 2026 7:00 PM ET","Dec 04, 2026 02:59 AM CT",
+2026-12-04,1,ML,home,Canisius ML,-162,0.669,0.051,,243,42,Rider,Canisius,"Dec 4, 2026 7:00 PM ET","Dec 04, 2026 02:59 AM CT",L
 2026-12-04,2,Total,over,Over 153.5,-110,0.564,0.040,153.5,103,290,Grambling,Tennessee State,"Dec 4, 2026 6:00 PM ET","Dec 04, 2026 02:59 AM CT",L
 2026-12-04,3,Spread,home,New Haven +8.5,-110,0.562,0.039,8.5,58,1507,Columbia,New Haven,"Dec 4, 2026 6:00 PM ET","Dec 04, 2026 02:59 AM CT",L
 2026-12-04,4,Total,under,Under 143.5,-110,0.561,0.037,143.5,155,83,Manhattan,Fairfield,"Dec 4, 2026 7:00 PM ET","Dec 04, 2026 02:59 AM CT",
