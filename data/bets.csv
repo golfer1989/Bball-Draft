@@ -186,9 +186,9 @@ date,rank,kind,side,label,odds,chance,edge,num,away_id,home_id,away,home,when,lo
 2026-12-05,4,Spread,away,Michigan +5.5,-110,0.610,0.086,5.5,170,150,Michigan,Louisville,"Dec 5, 2026 12:00 PM ET","Dec 05, 2026 03:23 AM CT",W
 2026-12-05,5,ML,home,Lindenwood ML,-112,0.609,0.081,,221,366,Omaha,Lindenwood,"Dec 5, 2026 2:00 PM ET","Dec 05, 2026 03:23 AM CT",L
 2026-12-05,6,Total,under,Under 156.5,-110,0.599,0.075,156.5,60,55,Cornell,Colgate,"Dec 5, 2026 2:00 PM ET","Dec 05, 2026 03:23 AM CT",W
-2026-12-06,1,Spread,home,Canisius +4.5,-110,0.599,0.075,4.5,183,42,Mount St. Mary's,Canisius,"Dec 6, 2026 1:00 PM ET","Dec 06, 2026 03:23 AM CT",
-2026-12-06,2,Spread,home,Quinnipiac +3.5,-110,0.589,0.066,3.5,264,238,Siena,Quinnipiac,"Dec 6, 2026 2:00 PM ET","Dec 06, 2026 03:23 AM CT",
+2026-12-06,1,Spread,home,Canisius +4.5,-110,0.599,0.075,4.5,183,42,Mount St. Mary's,Canisius,"Dec 6, 2026 1:00 PM ET","Dec 06, 2026 03:23 AM CT",W
+2026-12-06,2,Spread,home,Quinnipiac +3.5,-110,0.589,0.066,3.5,264,238,Siena,Quinnipiac,"Dec 6, 2026 2:00 PM ET","Dec 06, 2026 03:23 AM CT",L
 2026-12-06,3,Spread,home,Ohio State −7.5,-110,0.587,0.063,-7.5,160,216,Maryland,Ohio State,"Dec 6, 2026 12:00 PM ET","Dec 06, 2026 03:23 AM CT",L
 2026-12-06,4,Total,over,Over 138.5,-110,0.585,0.061,138.5,325,266,UT Martin,South Carolina,"Dec 6, 2026 12:00 PM ET","Dec 06, 2026 03:23 AM CT",L
 2026-12-06,5,Total,under,Under 167.5,-110,0.583,0.059,167.5,184,101,Murray State,Georgia Tech,"Dec 6, 2026 4:00 PM ET","Dec 06, 2026 03:23 AM CT",
-2026-12-06,6,Spread,home,Tulane −4.5,-110,0.565,0.041,-4.5,148,303,Louisiana,Tulane,"Dec 6, 2026 2:00 PM ET","Dec 06, 2026 03:23 AM CT",
+2026-12-06,6,Spread,home,Tulane −4.5,-110,0.565,0.041,-4.5,148,303,Louisiana,Tulane,"Dec 6, 2026 2:00 PM ET","Dec 06, 2026 03:23 AM CT",L
