@@ -193,8 +193,8 @@ date,rank,kind,side,label,odds,chance,edge,num,away_id,home_id,away,home,when,lo
 2026-12-06,5,Total,under,Under 167.5,-110,0.583,0.059,167.5,184,101,Murray State,Georgia Tech,"Dec 6, 2026 4:00 PM ET","Dec 06, 2026 03:23 AM CT",W
 2026-12-06,6,Spread,home,Tulane −4.5,-110,0.565,0.041,-4.5,148,303,Louisiana,Tulane,"Dec 6, 2026 2:00 PM ET","Dec 06, 2026 03:23 AM CT",L
 2026-12-07,1,Total,over,Over 141.5,-110,0.603,0.079,141.5,120,162,Incarnate Word,McNeese,"Dec 7, 2026 7:30 PM ET","Dec 07, 2026 03:23 AM CT",
-2026-12-07,2,Total,over,Over 139.5,-110,0.591,0.068,139.5,112,246,Houston Christian,SE Louisiana,"Dec 7, 2026 7:00 PM ET","Dec 07, 2026 03:23 AM CT",
-2026-12-07,3,Total,over,Over 139.5,-110,0.568,0.044,139.5,121,124,Indiana,Iowa,"Dec 7, 2026 7:00 PM ET","Dec 07, 2026 03:23 AM CT",
-2026-12-07,4,Total,over,Over 140.5,-110,0.563,0.039,140.5,199,333,North Carolina Central,VCU,"Dec 7, 2026 7:00 PM ET","Dec 07, 2026 03:23 AM CT",
-2026-12-07,5,Total,over,Over 145.5,-110,0.560,0.037,145.5,88,153,Florida Gulf Coast,Loyola Marymount,"Dec 7, 2026 7:30 PM ET","Dec 07, 2026 03:23 AM CT",
-2026-12-07,6,Total,over,Over 151.5,-110,0.556,0.033,151.5,76,139,East Texas A&M,Lamar,"Dec 7, 2026 7:00 PM ET","Dec 07, 2026 03:23 AM CT",
+2026-12-07,2,Total,over,Over 139.5,-110,0.591,0.068,139.5,112,246,Houston Christian,SE Louisiana,"Dec 7, 2026 7:00 PM ET","Dec 07, 2026 03:23 AM CT",W
+2026-12-07,3,Total,over,Over 139.5,-110,0.568,0.044,139.5,121,124,Indiana,Iowa,"Dec 7, 2026 7:00 PM ET","Dec 07, 2026 03:23 AM CT",W
+2026-12-07,4,Total,over,Over 140.5,-110,0.563,0.039,140.5,199,333,North Carolina Central,VCU,"Dec 7, 2026 7:00 PM ET","Dec 07, 2026 03:23 AM CT",W
+2026-12-07,5,Total,over,Over 145.5,-110,0.560,0.037,145.5,88,153,Florida Gulf Coast,Loyola Marymount,"Dec 7, 2026 7:30 PM ET","Dec 07, 2026 03:23 AM CT",L
+2026-12-07,6,Total,over,Over 151.5,-110,0.556,0.033,151.5,76,139,East Texas A&M,Lamar,"Dec 7, 2026 7:00 PM ET","Dec 07, 2026 03:23 AM CT",W
