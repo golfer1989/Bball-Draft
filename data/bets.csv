@@ -199,7 +199,7 @@ date,rank,kind,side,label,odds,chance,edge,num,away_id,home_id,away,home,when,lo
 2026-12-07,5,Total,over,Over 145.5,-110,0.560,0.037,145.5,88,153,Florida Gulf Coast,Loyola Marymount,"Dec 7, 2026 7:30 PM ET","Dec 07, 2026 03:23 AM CT",L
 2026-12-07,6,Total,over,Over 151.5,-110,0.556,0.033,151.5,76,139,East Texas A&M,Lamar,"Dec 7, 2026 7:00 PM ET","Dec 07, 2026 03:23 AM CT",W
 2026-12-08,1,ML,home,Idaho ML,-112,0.646,0.118,,202,117,North Dakota State,Idaho,"Dec 8, 2026 9:00 PM ET","Dec 08, 2026 03:24 AM CT",
-2026-12-08,2,ML,home,Bradley ML,-118,0.614,0.073,,105,29,Green Bay,Bradley,"Dec 8, 2026 8:00 PM ET","Dec 08, 2026 03:24 AM CT",
+2026-12-08,2,ML,home,Bradley ML,-118,0.614,0.073,,105,29,Green Bay,Bradley,"Dec 8, 2026 8:00 PM ET","Dec 08, 2026 03:24 AM CT",L
 2026-12-08,3,Total,over,Over 137.5,-110,0.592,0.068,137.5,233,75,Presbyterian,East Tennessee State,"Dec 8, 2026 7:00 PM ET","Dec 08, 2026 03:24 AM CT",W
 2026-12-08,4,Spread,away,Belmont +5.5,-110,0.582,0.058,5.5,22,305,Belmont,UAB,"Dec 8, 2026 7:00 PM ET","Dec 08, 2026 03:24 AM CT",W
 2026-12-08,5,ML,home,UMBC ML,-185,0.697,0.048,,32,317,Bucknell,UMBC,"Dec 8, 2026 6:00 PM ET","Dec 08, 2026 03:24 AM CT",L
