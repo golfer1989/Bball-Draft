@@ -202,5 +202,5 @@ date,rank,kind,side,label,odds,chance,edge,num,away_id,home_id,away,home,when,lo
 2026-12-08,2,ML,home,Bradley ML,-118,0.614,0.073,,105,29,Green Bay,Bradley,"Dec 8, 2026 8:00 PM ET","Dec 08, 2026 03:24 AM CT",
 2026-12-08,3,Total,over,Over 137.5,-110,0.592,0.068,137.5,233,75,Presbyterian,East Tennessee State,"Dec 8, 2026 7:00 PM ET","Dec 08, 2026 03:24 AM CT",
 2026-12-08,4,Spread,away,Belmont +5.5,-110,0.582,0.058,5.5,22,305,Belmont,UAB,"Dec 8, 2026 7:00 PM ET","Dec 08, 2026 03:24 AM CT",
-2026-12-08,5,ML,home,UMBC ML,-185,0.697,0.048,,32,317,Bucknell,UMBC,"Dec 8, 2026 6:00 PM ET","Dec 08, 2026 03:24 AM CT",
+2026-12-08,5,ML,home,UMBC ML,-185,0.697,0.048,,32,317,Bucknell,UMBC,"Dec 8, 2026 6:00 PM ET","Dec 08, 2026 03:24 AM CT",L
 2026-12-08,6,Total,under,Under 157.5,-110,0.568,0.044,157.5,306,60,UAlbany,Cornell,"Dec 8, 2026 7:00 PM ET","Dec 08, 2026 03:24 AM CT",
