@@ -204,3 +204,9 @@ date,rank,kind,side,label,odds,chance,edge,num,away_id,home_id,away,home,when,lo
 2026-12-08,4,Spread,away,Belmont +5.5,-110,0.582,0.058,5.5,22,305,Belmont,UAB,"Dec 8, 2026 7:00 PM ET","Dec 08, 2026 03:24 AM CT",W
 2026-12-08,5,ML,home,UMBC ML,-185,0.697,0.048,,32,317,Bucknell,UMBC,"Dec 8, 2026 6:00 PM ET","Dec 08, 2026 03:24 AM CT",L
 2026-12-08,6,Total,under,Under 157.5,-110,0.568,0.044,157.5,306,60,UAlbany,Cornell,"Dec 8, 2026 7:00 PM ET","Dec 08, 2026 03:24 AM CT",L
+2026-12-09,1,ML,home,New Haven ML,-148,0.752,0.155,,186,1507,NJIT,New Haven,"Dec 9, 2026 7:00 PM ET","Dec 09, 2026 03:23 AM CT",
+2026-12-09,2,ML,home,Fresno State ML,-135,0.645,0.071,,38,92,Cal State Northridge,Fresno State,"Dec 9, 2026 9:00 PM ET","Dec 09, 2026 03:23 AM CT",
+2026-12-09,3,ML,away,St. Bonaventure ML,-135,0.632,0.058,,277,264,St. Bonaventure,Siena,"Dec 9, 2026 7:00 PM ET","Dec 09, 2026 03:23 AM CT",
+2026-12-09,4,ML,away,Kennesaw State ML,-120,0.599,0.053,,133,100,Kennesaw State,Georgia State,"Dec 9, 2026 7:00 PM ET","Dec 09, 2026 03:23 AM CT",
+2026-12-09,5,Spread,home,North Carolina A&T +5.5,-110,0.572,0.048,5.5,129,198,James Madison,North Carolina A&T,"Dec 9, 2026 7:00 PM ET","Dec 09, 2026 03:23 AM CT",
+2026-12-09,6,Total,under,Under 144.5,-110,0.565,0.042,144.5,351,161,Western Michigan,Massachusetts,"Dec 9, 2026 7:00 PM ET","Dec 09, 2026 03:23 AM CT",
