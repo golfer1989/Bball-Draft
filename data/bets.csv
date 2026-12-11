@@ -211,7 +211,7 @@ date,rank,kind,side,label,odds,chance,edge,num,away_id,home_id,away,home,when,lo
 2026-12-09,5,Spread,home,North Carolina A&T +5.5,-110,0.572,0.048,5.5,129,198,James Madison,North Carolina A&T,"Dec 9, 2026 7:00 PM ET","Dec 09, 2026 03:23 AM CT",L
 2026-12-09,6,Total,under,Under 144.5,-110,0.565,0.042,144.5,351,161,Western Michigan,Massachusetts,"Dec 9, 2026 7:00 PM ET","Dec 09, 2026 03:23 AM CT",L
 2026-12-10,1,ML,home,Portland ML,-110,0.602,0.078,,139,230,Lamar,Portland,"Dec 10, 2026 4:00 PM ET","Dec 10, 2026 03:23 AM CT",W
-2026-12-10,2,Total,under,Under 166.5,-110,0.593,0.069,166.5,2,17,Air Force,Austin Peay,"Dec 10, 2026 8:00 PM ET","Dec 10, 2026 03:23 AM CT",
+2026-12-10,2,Total,under,Under 166.5,-110,0.593,0.069,166.5,2,17,Air Force,Austin Peay,"Dec 10, 2026 8:00 PM ET","Dec 10, 2026 03:23 AM CT",W
 2026-12-10,3,Spread,home,Coppin State +1.5,-110,0.580,0.057,1.5,183,59,Mount St. Mary's,Coppin State,"Dec 10, 2026 7:00 PM ET","Dec 10, 2026 03:23 AM CT",W
 2026-12-10,4,Total,under,Under 155.5,-110,0.561,0.037,155.5,353,66,William & Mary,Delaware,"Dec 10, 2026 7:00 PM ET","Dec 10, 2026 03:23 AM CT",W
 2026-12-10,5,Total,over,Over 141.5,-110,0.557,0.034,141.5,145,119,Long Beach State,Illinois State,"Dec 10, 2026 7:00 PM ET","Dec 10, 2026 03:23 AM CT",L
