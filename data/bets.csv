@@ -242,3 +242,9 @@ date,rank,kind,side,label,odds,chance,edge,num,away_id,home_id,away,home,when,lo
 2026-12-15,4,Spread,home,Morehead State +1.5,-110,0.573,0.049,1.5,197,181,North Alabama,Morehead State,"Dec 15, 2026 5:00 PM ET","Dec 15, 2026 03:23 AM CT",W
 2026-12-15,5,Total,under,Under 156.5,-110,0.573,0.049,156.5,35,56,Cal Poly,Colorado,"Dec 15, 2026 9:00 PM ET","Dec 15, 2026 03:23 AM CT",L
 2026-12-15,6,Total,over,Over 144.5,-110,0.554,0.030,144.5,76,43,East Texas A&M,Central Arkansas,"Dec 15, 2026 7:30 PM ET","Dec 15, 2026 03:23 AM CT",W
+2026-12-16,1,ML,home,West Florida ML,-177,0.786,0.147,,6,1073,Alabama State,West Florida,"Dec 16, 2026 6:00 PM ET","Dec 16, 2026 03:23 AM CT",
+2026-12-16,2,Spread,away,UNC Asheville +9.5,-110,0.607,0.083,9.5,319,362,UNC Asheville,Queens University,"Dec 16, 2026 7:00 PM ET","Dec 16, 2026 03:23 AM CT",
+2026-12-16,3,Total,under,Under 176.5,-110,0.601,0.078,176.5,5,271,Alabama,South Florida,"Dec 16, 2026 7:00 PM ET","Dec 16, 2026 03:23 AM CT",
+2026-12-16,4,ML,home,Marshall ML,-132,0.638,0.069,,219,158,Old Dominion,Marshall,"Dec 16, 2026 7:00 PM ET","Dec 16, 2026 03:23 AM CT",
+2026-12-16,5,Total,over,Over 135.5,-110,0.578,0.054,135.5,206,347,Northern Arizona,West Virginia,"Dec 16, 2026 7:00 PM ET","Dec 16, 2026 03:23 AM CT",
+2026-12-16,6,Total,under,Under 163.5,-110,0.577,0.053,163.5,47,203,Charleston Southern,North Florida,"Dec 16, 2026 7:00 PM ET","Dec 16, 2026 03:23 AM CT",
