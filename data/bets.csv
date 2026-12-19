@@ -257,9 +257,9 @@ date,rank,kind,side,label,odds,chance,edge,num,away_id,home_id,away,home,when,lo
 2026-12-18,3,ML,home,Niagara ML,-125,0.603,0.047,,24,194,Binghamton,Niagara,"Dec 18, 2026 6:30 PM ET","Dec 18, 2026 03:23 AM CT",L
 2026-12-18,4,ML,home,East Carolina ML,-115,0.580,0.045,,41,74,Campbell,East Carolina,"Dec 18, 2026 7:00 PM ET","Dec 18, 2026 03:23 AM CT",L
 2026-12-18,5,Spread,away,Utah Tech +4.5,-110,0.559,0.035,4.5,330,309,Utah Tech,UC Riverside,"Dec 18, 2026 8:00 PM ET","Dec 18, 2026 03:23 AM CT",W
-2026-12-19,1,Spread,away,Lindenwood +5.5,-110,0.632,0.108,5.5,366,130,Lindenwood,Kansas City,"Dec 19, 2026 3:00 PM ET","Dec 19, 2026 03:24 AM CT",
+2026-12-19,1,Spread,away,Lindenwood +5.5,-110,0.632,0.108,5.5,366,130,Lindenwood,Kansas City,"Dec 19, 2026 3:00 PM ET","Dec 19, 2026 03:24 AM CT",W
 2026-12-19,2,Spread,home,North Alabama +5.5,-110,0.619,0.095,5.5,362,197,Queens University,North Alabama,"Dec 19, 2026 4:00 PM ET","Dec 19, 2026 03:24 AM CT",
 2026-12-19,3,Spread,home,South Dakota −8.5,-110,0.617,0.093,-8.5,50,269,Chicago State,South Dakota,"Dec 19, 2026 12:00 PM ET","Dec 19, 2026 03:24 AM CT",W
 2026-12-19,4,Spread,home,Liberty +1.5,-110,0.615,0.091,1.5,64,142,Dayton,Liberty,"Dec 19, 2026 6:00 PM ET","Dec 19, 2026 03:24 AM CT",
-2026-12-19,5,Total,under,Under 177.5,-110,0.607,0.083,177.5,99,13,Georgia Southern,Arkansas State,"Dec 19, 2026 3:00 PM ET","Dec 19, 2026 03:24 AM CT",
+2026-12-19,5,Total,under,Under 177.5,-110,0.607,0.083,177.5,99,13,Georgia Southern,Arkansas State,"Dec 19, 2026 3:00 PM ET","Dec 19, 2026 03:24 AM CT",W
 2026-12-19,6,ML,home,East Texas A&M ML,-128,0.643,0.081,,246,76,SE Louisiana,East Texas A&M,"Dec 19, 2026 6:00 PM ET","Dec 19, 2026 03:24 AM CT",
