@@ -263,9 +263,9 @@ date,rank,kind,side,label,odds,chance,edge,num,away_id,home_id,away,home,when,lo
 2026-12-19,4,Spread,home,Liberty +1.5,-110,0.615,0.091,1.5,64,142,Dayton,Liberty,"Dec 19, 2026 6:00 PM ET","Dec 19, 2026 03:24 AM CT",W
 2026-12-19,5,Total,under,Under 177.5,-110,0.607,0.083,177.5,99,13,Georgia Southern,Arkansas State,"Dec 19, 2026 3:00 PM ET","Dec 19, 2026 03:24 AM CT",W
 2026-12-19,6,ML,home,East Texas A&M ML,-128,0.643,0.081,,246,76,SE Louisiana,East Texas A&M,"Dec 19, 2026 6:00 PM ET","Dec 19, 2026 03:24 AM CT",L
-2026-12-20,1,Spread,home,Colgate +3.5,-110,0.632,0.108,3.5,264,55,Siena,Colgate,"Dec 20, 2026 12:00 PM ET","Dec 20, 2026 03:23 AM CT",
+2026-12-20,1,Spread,home,Colgate +3.5,-110,0.632,0.108,3.5,264,55,Siena,Colgate,"Dec 20, 2026 12:00 PM ET","Dec 20, 2026 03:23 AM CT",W
 2026-12-20,2,Spread,home,Dartmouth −3.5,-110,0.610,0.086,-3.5,250,62,Sacred Heart,Dartmouth,"Dec 20, 2026 2:00 PM ET","Dec 20, 2026 03:23 AM CT",
-2026-12-20,3,Spread,home,UMass Lowell +1.5,-110,0.606,0.082,1.5,27,318,Boston University,UMass Lowell,"Dec 20, 2026 1:00 PM ET","Dec 20, 2026 03:23 AM CT",
+2026-12-20,3,Spread,home,UMass Lowell +1.5,-110,0.606,0.082,1.5,27,318,Boston University,UMass Lowell,"Dec 20, 2026 1:00 PM ET","Dec 20, 2026 03:23 AM CT",L
 2026-12-20,4,Spread,home,Robert Morris +1.5,-110,0.576,0.052,1.5,337,244,Vermont,Robert Morris,"Dec 20, 2026 2:00 PM ET","Dec 20, 2026 03:23 AM CT",
 2026-12-20,5,Spread,away,Utah Tech +8.5,-110,0.576,0.052,8.5,330,37,Utah Tech,Cal State Fullerton,"Dec 20, 2026 5:00 PM ET","Dec 20, 2026 03:23 AM CT",
 2026-12-20,6,ML,home,New Hampshire ML,-132,0.621,0.052,,155,190,Manhattan,New Hampshire,"Dec 20, 2026 1:00 PM ET","Dec 20, 2026 03:23 AM CT",
