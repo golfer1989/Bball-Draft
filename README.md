@@ -26,7 +26,8 @@ in the code.
 |---|---|
 | `build.py` | One run from start to finish: download, grade, rate, pick, write the pages |
 | `fetch.py` | The data feed and the code that reads its answers |
-| `model.py` | The ratings, the schedule adjustment, the early-season blend and the prediction |
+| `model.py` | The ratings, the game-by-game opponent adjustment, the early-season blend and the prediction |
+| `gamelines.py` | `data/game_lines_<season>.json`: one stat line per team per game, kept from the daily stats feed |
 | `config.py` | Every setting, with the evidence behind each one |
 | `ledger.py` | `data/ledger.csv`: every pick, written once and graded once |
 | `bets.py` | Best Bets: the model's numbers against the betting lines |
@@ -39,12 +40,24 @@ in the code.
 ## The model in short
 
 Every Division I team is rated on four things on offense and the same four on defense: shooting (effective field goal
-%), turnovers, offensive rebounding and free throws made per shot attempt, weighted 42 / 37 / 14 / 7. The rating is
-adjusted for the strength of the schedule, last season's rating fades out over a team's first 20 games, and the gap
-between two ratings plus home court becomes a projected margin and score. The full account, written from the code, is
-the site's [How the model works](https://tipoffedge.com/model.html) page.
+%), turnovers, offensive rebounding and free throws made per shot attempt, weighted 42 / 37 / 14 / 7. Since December
+2026 this season is rated game by game: each game's four factors are weighed against the opponent and the floor they
+were put up on, and the result is stretched to the spread a full season shows. Last season's rating fades out over a
+team's first 20 games, and the gap between two ratings plus home court becomes a projected margin and score. The full
+account, written from the code, is the site's [How the model works](https://tipoffedge.com/model.html) page.
 
-The projected total uses the same blend on a faster clock: after 8 games it goes by this season's scoring alone.
+The projected total uses the same blend on a faster clock (after 8 games it goes by this season's scoring alone) and is
+corrected each morning from the last 21 days of final scores.
+
+Both changes were chosen on a replay of the season's first 2,212 games, each predicted from that morning's data. The
+average miss on the margin went from 10.13 points to 9.92 (December: 10.02 to 9.53, with the betting line at 9.18). The
+totals correction was also checked on all of last season: 13.96 points to 13.74 over 3,956 games. The evidence for
+every setting is beside it in `config.py`; `GAME_BY_GAME = False` and `TOTAL_FIX_DAYS = 0` switch the two changes off.
+
+The overnight build adds each day's stat lines to `data/game_lines_<season>.json` by itself, from the change in the
+season totals the stats feed reports, so it costs no extra data calls. If that file is ever lost or damaged,
+`python gamelines.py --from-history` rebuilds it from this repository's own history. Without it the build still runs:
+it rates this season from its totals and says so in the log.
 
 ## What is switched off
 

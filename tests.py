@@ -1909,6 +1909,9 @@ def test_team_page(tmp_path, monkeypatch):
     assert "Coming up" in html and '<span class="soon">Early look</span> Alpha ' in html and "Mon, Nov 23<small>6:00 PM</small>" in html
     # the eight numbers behind the rating, with the Division I average and the rank
     assert "The numbers behind the rating" in html and "<b>Effective field goal %</b><small>42% of the offense rating</small>" in html
+    # shown as season totals; the rating itself weighs every game against its opponent (config.GAME_BY_GAME)
+    assert "shown here as season totals. The rating weighs every game against its opponent" in html
+    assert "everything the model knows about a team before it adjusts for the schedule" not in html
     assert '<td class="pts">50.0%<small>avg 45.0%</small></td>' in html and "<b>Turnover rate</b><small>37% · lower is better</small>" in html
     # free throws are a rate per 100 shot attempts, written without a % sign; on defense fewer is better
     assert '<b>Free throws made per 100 shots</b><small>7%</small></td><td class="pts">30.0<small>avg 25.0</small></td>' in html
@@ -2679,3 +2682,405 @@ def test_a_game_page_is_saved_again_only_when_something_on_it_changed(tmp_path, 
     games[2].update(status="final", awayPoints=60, homePoints=75)
     run("2026-11-10 04:23")
     assert page.read_text() != first and "Final" in page.read_text()
+
+
+# ---------------- Dec 2026: this season rated game by game, and the totals correction ----------------
+def _line(team, opp, site, efg, opp_efg, n=1, **kw):
+    """One team's stat line for a game: it shot `efg`, its opponent `opp_efg` (no threes, so FG% is the
+    effective FG%); 60 shots a side, and the other three factors the same for everybody unless given."""
+    v = dict(tov=12, opp_tov=12, orb=10, opp_orb=10, drb=24, opp_drb=24, ftm=14, opp_ftm=14)
+    v.update(kw)
+    t = [efg * 60, 60, 0, v["ftm"], 20, v["orb"], v["drb"], v["tov"], 2 * efg * 60 + v["ftm"]]
+    o = [opp_efg * 60, 60, 0, v["opp_ftm"], 20, v["opp_orb"], v["opp_drb"], v["opp_tov"], 2 * opp_efg * 60 + v["opp_ftm"]]
+    opps = opp if isinstance(opp, list) else [opp]
+    return {"team": team, "opps": opps, "site": site, "n": n, "t": t, "o": o}
+
+
+def _season_of_lines(off, dfn, fixtures, home=0.01, outside=(-0.05, 0.04)):
+    """Both teams' lines for every fixture (away, home, neutral): each offense shoots
+    0.50 + its own number + the defense's number, plus `home` on its own floor and minus it away.
+    A team that is not in `off` is a school outside Division I: it has no line of its own."""
+    def shot(a, d, site):
+        return 0.50 + off.get(a, outside[0]) + dfn.get(d, outside[1]) + home * site
+    out = []
+    for away, hm, neutral in fixtures:
+        s = 0 if neutral else 1
+        if away in off:
+            out.append(_line(away, hm, -s, shot(away, hm, -s), shot(hm, away, s)))
+        if hm in off:
+            out.append(_line(hm, away, s, shot(hm, away, s), shot(away, hm, -s)))
+    return out
+
+
+def test_adjusted_factors_credit_every_game_against_its_opponent():
+    off = {1: 0.04, 2: 0.03, 3: 0.00, 4: -0.02, 5: -0.03, 6: -0.04}
+    dfn = {1: -0.05, 2: -0.03, 3: 0.00, 4: 0.01, 5: 0.03, 6: 0.04}            # what a defense adds to its opponents' shooting
+    # an uneven schedule: team 1 sees the two best defenses three times each, team 2 the two worst
+    fixtures = [(1, 2, False), (2, 1, False), (1, 3, True), (3, 1, False), (1, 2, True), (1, 3, False),
+                (2, 5, False), (5, 2, False), (2, 6, True), (6, 2, False), (2, 5, True), (2, 6, False),
+                (3, 4, False), (4, 5, False), (5, 6, False), (6, 4, True), (4, 3, False), (6, 3, False),
+                (1, 900, False), (901, 4, False), (5, 902, True)]                # and three games against outside schools
+    lines = _season_of_lines(off, dfn, fixtures)
+    # the raw numbers get it wrong: team 2 shot better than team 1 this season
+    shot = {t: sum(ln["t"][0] for ln in lines if ln["team"] == t) / sum(ln["t"][1] for ln in lines if ln["team"] == t) for t in off}
+    assert shot[2] > shot[1]
+    adj = model.adjusted_factors(lines, prior=0)
+    assert set(adj) == set(off) and set(adj[1]) == {"efg", "tov", "orb", "ftr"}
+    for t in off:                                                             # every team's offense and defense, exactly
+        assert adj[t]["efg"][0] - adj[3]["efg"][0] == pytest.approx(off[t] - off[3], abs=1e-6)
+        assert adj[t]["efg"][1] - adj[3]["efg"][1] == pytest.approx(dfn[t] - dfn[3], abs=1e-6)
+        # the other three factors were the same for everybody: nothing to tell the teams apart
+        for f in ("tov", "orb", "ftr"):
+            assert adj[t][f][0] == pytest.approx(adj[3][f][0], abs=1e-6) and adj[t][f][1] == pytest.approx(adj[3][f][1], abs=1e-6)
+    assert adj[1]["efg"][0] > adj[2]["efg"][0]                                # team 1 is the better shooting team after all
+    assert adj[3]["tov"][0] == pytest.approx(12 / (60 + 0.44 * 20 + 12), abs=1e-6) and adj[3]["ftr"][0] == pytest.approx(14 / 60, abs=1e-6)
+    # a line that covers two games (a morning the build missed) counts against both opponents
+    two = [ln for ln in lines if not (ln["team"] == 1 and ln["opps"] in ([2], [3]) and ln["site"] == -1)]
+    a, b = [ln for ln in lines if ln["team"] == 1 and ln["opps"] == [2] and ln["site"] == -1][0], \
+           [ln for ln in lines if ln["team"] == 1 and ln["opps"] == [3] and ln["site"] == -1][0]
+    two.append({"team": 1, "opps": [2, 3], "site": -1, "n": 2, "t": [x + y for x, y in zip(a["t"], b["t"])], "o": [x + y for x, y in zip(a["o"], b["o"])]})
+    again = model.adjusted_factors(two, prior=0)
+    assert again[1]["efg"][0] - again[3]["efg"][0] == pytest.approx(off[1] - off[3], abs=1e-6)
+    # the prior pulls a team with one game toward the middle, and barely moves a team with many
+    few = lines + [_line(7, 3, 0, 0.70, 0.50), _line(3, 7, 0, 0.50, 0.70)]
+    loose, tight = model.adjusted_factors(few, prior=0.01), model.adjusted_factors(few, prior=2.0)
+    assert loose[7]["efg"][0] - loose[3]["efg"][0] > tight[7]["efg"][0] - tight[3]["efg"][0] > 0
+    assert abs((tight[1]["efg"][0] - tight[3]["efg"][0]) - (off[1] - off[3])) < 0.02
+    assert model.adjusted_factors([]) == {} and model.adjusted_factors([dict(lines[0], t=[0] * 9)]) == {}       # no shots: not a game
+    assert config.GAME_LINES_PRIOR == 0.25
+
+
+def _forty():
+    """Forty teams, eight games each (every team plays the four after it, home and away mixed), and the
+    ratings the season totals would give them: `cur` knows nothing about who played whom."""
+    import random
+    rnd = random.Random(7)
+    ids = list(range(1, 41))
+    off = {t: 0.04 - 0.002 * t for t in ids}                                  # team 1 is the best, team 40 the worst
+    dfn = {t: -0.04 + 0.002 * t for t in ids}
+    fixtures = [(t, (t + k - 1) % 40 + 1, rnd.random() < 0.2) for t in ids for k in (1, 2, 3, 4)]
+    lines = _season_of_lines(off, dfn, fixtures)
+    cur = {t: {"name": f"T{t}", "rating": 1.0 + 0.004 * rnd.random(), "raw_rating": 1.0, "offense": 0.5, "defense": 0.5 + 0.004 * rnd.random(),
+               "sos": 0.001 * t, "ppg": 70.0 + t} for t in ids}
+    prev = {t: {"name": f"T{t}", "rating": 1.0 + 0.01 * (20 - t), "raw_rating": 1.0, "offense": 0.5, "defense": 0.5, "sos": 0.0, "ppg": 72.0} for t in ids}
+    return ids, lines, cur, prev, {t: 8 for t in ids}
+
+
+def test_this_season_is_rated_game_by_game_and_stretched_to_last_seasons_spread():
+    import statistics
+    ids, lines, cur, prev, gp = _forty()
+    assert len(lines) == 320 and config.GAME_BY_GAME is True and config.GAME_LINES_FULL == 8 and config.MODEL_VERSION == 3
+    out, info = model.game_by_game(cur, lines, prev, gp)
+    assert info["game_by_game"] is True and info["teams"] == 40 and info["lines"] == 320
+    # in order of the teams' real strength, which the season-total ratings above knew nothing about
+    assert sorted(out, key=lambda t: -out[t]["rating"]) == ids
+    # spread across teams exactly as last season's ratings were
+    assert statistics.pstdev(r["rating"] for r in out.values()) == pytest.approx(statistics.pstdev(r["rating"] for r in prev.values()))
+    assert info["stretch"] > 0
+    for t in ids:
+        r = out[t]
+        assert r["raw_rating"] == r["rating"] and r["offense"] + r["defense"] == pytest.approx(r["rating"])     # no schedule term on top
+        assert (r["sos"], r["ppg"], r["name"]) == (cur[t]["sos"], cur[t]["ppg"], cur[t]["name"])                # the rest is carried along
+    assert cur[1]["rating"] < 1.01                                             # the ratings handed in are not touched
+    # a team's first games are phased in: with half the games, half its rating is still the season totals
+    half = [ln for ln in lines if ln["team"] != 5] + [ln for ln in lines if ln["team"] == 5][:4]
+    part, _ = model.game_by_game(cur, half, prev, gp)
+    live, k_live = model._to_last_seasons_spread(cur, prev, gp)
+    full_gbg = model.game_by_game(cur, half, prev, gp)[0]
+    import copy
+    saved = config.GAME_LINES_FULL
+    try:
+        config.GAME_LINES_FULL = 4
+        all_in, _ = model.game_by_game(cur, half, prev, gp)                    # four games is everything now
+    finally:
+        config.GAME_LINES_FULL = saved
+    assert part[5]["rating"] == pytest.approx(0.5 * live[5]["rating"] + 0.5 * all_in[5]["rating"])
+    assert part[6]["rating"] == pytest.approx(all_in[6]["rating"])             # a team with all eight is all game by game
+    # a team with no stat lines at all keeps its season totals (stretched like everyone's)
+    none = [ln for ln in lines if ln["team"] != 9]
+    got, info9 = model.game_by_game(cur, none, prev, gp)
+    assert got[9]["rating"] == pytest.approx(live[9]["rating"]) and got[9]["raw_rating"] == cur[9]["raw_rating"] and info9["teams"] == 39
+    # too few stat lines (a season's first days, or the file is gone): everyone from the season totals, stretched
+    early, info0 = model.game_by_game(cur, lines[:150], prev, gp)
+    assert info0["game_by_game"] is False and info0["lines"] == 150 and info0["stretch"] == pytest.approx(k_live)
+    assert all(early[t]["rating"] == pytest.approx(live[t]["rating"]) for t in ids)
+    assert statistics.pstdev(r["rating"] for r in early.values()) == pytest.approx(statistics.pstdev(r["rating"] for r in prev.values()))
+    # nothing to measure a spread with (no last season, or a handful of teams): ratings come back as they were
+    same, info1 = model.game_by_game(cur, [], {}, gp)
+    assert same == cur and info1["stretch"] == 1.0
+    few = {t: cur[t] for t in ids[:10]}
+    assert model.game_by_game(few, [], prev, gp)[0] == few
+
+
+def test_a_stat_lines_file_started_again_mid_season_is_not_rated_from():
+    """A lost file starts again with one line per team lumping all its games so far together. Rating from
+    those replayed far worse than the season totals (13.7 points against 10.5), so they are never used."""
+    ids, lines, cur, prev, gp = _forty()
+    live, k_live = model._to_last_seasons_spread(cur, prev, gp)
+    assert config.GAME_LINES_MAX_GAMES == 3 and config.GAME_LINES_COVER == 0.8
+    full, info = model.game_by_game(cur, lines, prev, gp)
+    assert info["game_by_game"] is True and info["covered"] == pytest.approx(1.0)
+
+    def lump(mine):
+        return {"team": mine[0]["team"], "opps": [o for ln in mine for o in ln["opps"]], "site": sum(ln["site"] for ln in mine) / len(mine),
+                "n": len(mine), "t": [sum(x) for x in zip(*(ln["t"] for ln in mine))], "o": [sum(x) for x in zip(*(ln["o"] for ln in mine))]}
+    by_team = {t: [ln for ln in lines if ln["team"] == t] for t in ids}
+    # every team's eight games in one line: plenty of lines, none of them usable
+    lost, info = model.game_by_game(cur, [lump(by_team[t]) for t in ids] * 6, prev, gp)
+    assert info["game_by_game"] is False and info["lines"] == 0 and info["covered"] == 0
+    assert all(lost[t]["rating"] == pytest.approx(live[t]["rating"]) for t in ids) and info["stretch"] == pytest.approx(k_live)
+    # the file started again after 12 of each team's 20 games: 320 good lines, but for 40% of the season
+    more = {t: 20 for t in ids}
+    live20, _ = model._to_last_seasons_spread(cur, prev, more)
+    part, info = model.game_by_game(cur, [lump(by_team[t] + by_team[t][:4]) for t in ids] + lines, prev, more)
+    assert info["game_by_game"] is False and info["lines"] == 320 and info["covered"] == pytest.approx(0.4)
+    assert all(part[t]["rating"] == pytest.approx(live20[t]["rating"]) for t in ids)
+    # four fifths of the season's games is enough
+    assert model.game_by_game(cur, lines, prev, {t: 10 for t in ids})[1]["game_by_game"] is True
+    assert model.game_by_game(cur, lines, prev, {t: 11 for t in ids})[1]["game_by_game"] is False
+    # two- and three-game lines are ordinary (a team that played twice before the feed caught up) and are used...
+    pairs = [ln for t in ids for ln in ([lump(by_team[t][:2]), lump(by_team[t][2:5])] + by_team[t][5:])]
+    out, info = model.game_by_game(cur, pairs, prev, gp)
+    assert info["game_by_game"] is True and info["lines"] == 200 and info["covered"] == pytest.approx(1.0)
+    assert sorted(out, key=lambda t: -out[t]["rating"])[:5] == ids[:5]
+    # ...a four-game line is not: that team goes by its season totals, everybody else game by game
+    four = [ln for ln in lines if ln["team"] != 5] + [lump(by_team[5][:4]), lump(by_team[5][4:])]
+    out, info = model.game_by_game(cur, four, prev, gp)
+    assert info["game_by_game"] is True and info["teams"] == 39 and out[5]["rating"] == pytest.approx(live[5]["rating"])
+    assert out[6]["rating"] != pytest.approx(live[6]["rating"])
+
+
+def test_the_method_page_describes_the_rating_that_is_switched_on(monkeypatch):
+    import html as _html
+    import re as _re
+
+    monkeypatch.setattr(site, "COMING", {"rankings.html"})                  # the Rankings page is part of the site: the page links to it
+
+    def text():
+        page = site.model_page("now", {"n_teams": 365, "median_gp": 14})
+        assert page.count("<h2") == page.count("</h2>") and page.count("<p>") + page.count("<p ") == page.count("</p>")
+        about = _re.search(r'<meta name="description" content="([^"]+)"', page).group(1)
+        return about + " " + _re.sub(r"\s+", " ", _html.unescape(_re.sub(r"<[^>]+>", " ", page)))
+    now = text()
+    assert "Step 2: Weigh every game against its opponent" in now and "Every game is weighed against the opponent" in now
+    assert "set against what that opponent usually allows" in now and "stretched to the spread a full season shows" in now
+    assert f"A team’s first {config.GAME_LINES_FULL} games are phased in" in now
+    assert f"checked against the last {config.TOTAL_FIX_DAYS} days of final scores" in now and "from 13.96 points to 13.74" in now
+    assert "from 10.13 points to 9.92" in now and "75.4% to 76.7%" in now
+    assert "Step 2: Adjust for who they played" not in now
+    assert "so you can see what a team does well and where it gives ground" in now and "the opponent adjustment" in now
+    # switched off, the page goes back to describing the schedule adjustment and says nothing of the correction
+    monkeypatch.setattr(config, "GAME_BY_GAME", False)
+    monkeypatch.setattr(config, "TOTAL_FIX_DAYS", 0)
+    then = text()
+    assert "Step 2: Adjust for who they played" in then and "The rating is adjusted for how strong its opponents have been." in then
+    assert "exactly why a team rates where it does" in then and "the schedule adjustment" in then
+    assert "Weigh every game" not in then and "final scores: when the projections" not in then and "game by game (step 2)" not in then
+
+
+def _feed_row(tid, games, done, allowed, conference="X"):
+    """A stats-feed row: season totals as (fgm, fga, ftm, fta, orb, drb, tov, pts) for the team and for its opponents."""
+    return dict(stats_row(tid, f"T{tid}", games=games, team=unit(*done), opp=unit(*allowed)), conference=conference)
+
+
+def test_stat_lines_come_from_the_change_in_the_season_totals(tmp_path):
+    import gamelines
+    A = (22, 55, 12, 16, 8, 22, 11, 60)          # what team 1 did at team 2 on Nov 3 (60 points)
+    B = (26, 58, 14, 18, 9, 25, 10, 70)          # and team 2 that night (70)
+    C = (30, 61, 9, 12, 12, 27, 13, 75)          # team 1 against team 3 on Nov 5, neutral floor (75)
+    D = (24, 57, 10, 15, 7, 21, 14, 64)          # team 3 that night (64)
+    plus = lambda x, y: tuple(a + b for a, b in zip(x, y))                     # noqa: E731
+    games = [["2026-11-03", 1, 2, 60, 70, 0], ["2026-11-05", 3, 1, 64, 75, 1], ["2026-11-06", 1, 4, 50, 50, 0]]      # the last one was never played
+    state = gamelines.empty(2027)
+    # the morning of Nov 4: one game each for teams 1 and 2
+    did = gamelines.update(state, [_feed_row(1, 1, A, B), _feed_row(2, 1, B, A)], games, "2026-11-04")
+    assert did == {"new": 2, "waiting": 0, "skipped": 0, "corrected": 0}
+    assert state["lines"][0] == [1, "2026-11-03", "2026-11-03", 1, [2], -1.0, [22, 55, 0, 12, 16, 8, 22, 11, 60], [26, 58, 0, 14, 18, 9, 25, 10, 70]]
+    assert state["lines"][1][:6] == [2, "2026-11-03", "2026-11-03", 1, [1], 1.0] and state["teams"]["1"][:2] == [1, "2026-11-03"]
+    # run again on the same feed (a refresh, a second build): nothing new
+    assert gamelines.update(state, [_feed_row(1, 1, A, B), _feed_row(2, 1, B, A)], games, "2026-11-04")["new"] == 0 and len(state["lines"]) == 2
+    # the morning of Nov 6: team 1's second game is the change in its totals; team 2's feed shows a second game the results do not have yet
+    feed = [_feed_row(1, 2, plus(A, C), plus(B, D)), _feed_row(2, 2, plus(B, B), plus(A, A)), _feed_row(3, 1, D, C)]
+    did = gamelines.update(state, feed, games, "2026-11-06")
+    assert did == {"new": 2, "waiting": 1, "skipped": 0, "corrected": 0}
+    assert state["lines"][2] == [1, "2026-11-05", "2026-11-05", 1, [3], 0.0, [30, 61, 0, 9, 12, 12, 27, 13, 75], [24, 57, 0, 10, 15, 7, 21, 14, 64]]
+    assert state["teams"]["2"][0] == 1                                          # still where it was: it waits for the result
+    # a game played today is not in the morning's feed, so an evening run must not use the results it cannot have yet
+    late = gamelines.empty(2027)
+    assert gamelines.update(late, [_feed_row(1, 1, A, B)], games, "2026-11-03") == {"new": 0, "waiting": 1, "skipped": 0, "corrected": 0}
+    # a corrected box score changes the totals without adding a game: taken now, so the next game's line stays clean
+    A2 = (22, 55, 12, 16, 9, 22, 11, 60)                                        # one more offensive rebound credited
+    fixed = gamelines.empty(2027)
+    gamelines.update(fixed, [_feed_row(1, 1, A, B)], games, "2026-11-04")
+    assert gamelines.update(fixed, [_feed_row(1, 1, A2, B)], games, "2026-11-05")["corrected"] == 1
+    gamelines.update(fixed, [_feed_row(1, 2, plus(A2, C), plus(B, D))], games, "2026-11-06")
+    assert fixed["lines"][-1][6] == [30, 61, 0, 9, 12, 12, 27, 13, 75]
+    # points that never add up: the team waits, and after STALE_DAYS the game is let go so the next one fits again
+    bad = gamelines.empty(2027)
+    wrong = (22, 55, 13, 16, 8, 22, 11, 61)                                      # the feed says 61, the result says 60
+    assert gamelines.update(bad, [_feed_row(1, 1, wrong, B)], games, "2026-11-04")["waiting"] == 1 and not bad["lines"]
+    assert gamelines.update(bad, [_feed_row(1, 1, wrong, B)], games[:1], "2026-11-08") == {"new": 0, "waiting": 0, "skipped": 1, "corrected": 0}
+    assert bad["teams"]["1"][:2] == [1, "2026-11-03"] and not bad["lines"]
+    more = games[:1] + [["2026-11-09", 5, 1, 64, 75, 0]]
+    assert gamelines.update(bad, [_feed_row(1, 2, plus(wrong, C), plus(B, D))], more, "2026-11-10")["new"] == 1
+    assert bad["lines"][0][:6] == [1, "2026-11-09", "2026-11-09", 1, [5], 1.0]
+    # a result the feed never counted is passed over as soon as a later game adds up
+    extra = gamelines.empty(2027)
+    with_ghost = [["2026-11-02", 1, 9, 40, 41, 0]] + games[:1]
+    assert gamelines.update(extra, [_feed_row(1, 1, A, B)], with_ghost, "2026-11-04")["new"] == 1
+    assert extra["lines"][0][:5] == [1, "2026-11-03", "2026-11-03", 1, [2]]
+    # two games since the last build (a morning was missed) become one line against both opponents
+    both = gamelines.empty(2027)
+    assert gamelines.update(both, [_feed_row(1, 2, plus(A, C), plus(B, D))], games, "2026-11-06")["new"] == 1
+    assert both["lines"][0][:6] == [1, "2026-11-03", "2026-11-05", 2, [2, 3], -0.5] and both["lines"][0][6][-1] == 135
+    # a school outside Division I that the feed carries gets lines too (a known opponent), but is not counted in the coverage
+    out = gamelines.empty(2027)
+    rows = [_feed_row(1, 1, A, B), _feed_row(2, 1, B, A, conference=None)]
+    assert gamelines.update(out, rows, games, "2026-11-04")["new"] == 2 and gamelines.coverage(out, rows) == 1.0
+    assert gamelines.coverage(out, rows + [_feed_row(3, 1, D, C)]) == 0.5
+    # what the model gets, and the file
+    got = gamelines.lines(state)
+    assert got[0] == {"team": 1, "first": "2026-11-03", "last": "2026-11-03", "n": 1, "opps": [2], "site": -1.0,
+                      "t": [22, 55, 0, 12, 16, 8, 22, 11, 60], "o": [26, 58, 0, 14, 18, 9, 25, 10, 70]}
+    assert model.FGA == 1 and model.TPM == 2 and model.DRB == 6 and model.PTS == 8 and gamelines.N == 9
+    p = tmp_path / "game_lines_2027.json"
+    gamelines.save(state, p)
+    assert gamelines.load(2027, p) == state and gamelines.load(2028, p) == gamelines.empty(2028)      # another season starts empty
+    p.write_text("not json")
+    assert gamelines.load(2027, p) == gamelines.empty(2027) and gamelines.load(2027, tmp_path / "missing.json") == gamelines.empty(2027)
+    # threes come from the feed when it has them (the test rows above have none)
+    row = _feed_row(1, 1, A, B)
+    row["teamStats"]["threePointFieldGoals"] = {"made": 7, "attempted": 20}
+    assert gamelines.feed_totals([row])[1][1][2] == 7 and gamelines.feed_totals([{"teamId": 5, "games": 0}, {"junk": 1}, None] if False else [{"teamId": 5, "games": 0}]) == {}
+
+
+def test_the_total_is_corrected_from_recent_final_scores():
+    # what happened = -30 + 1.2 x what was projected: the fit finds exactly that
+    pairs = [(x, -30 + 1.2 * x) for x in range(120, 170)] * 10
+    shift, k = model.total_fix(pairs)
+    assert (shift, k) == (pytest.approx(-30.0), pytest.approx(1.2)) and len(pairs) >= config.TOTAL_FIX_MIN_GAMES == 400
+    assert config.TOTAL_FIX_DAYS == 21 and config.TOTAL_FIX_STRETCH == (0.9, 1.25)
+    # the stretch is kept inside its limits, and the average still comes out right
+    steep = [(x, -150 + 2.0 * x) for x in range(120, 170)] * 10
+    shift, k = model.total_fix(steep)
+    assert k == 1.25 and shift + k * 144.5 == pytest.approx(-150 + 2.0 * 144.5)
+    assert model.total_fix([(x, 300 - x) for x in range(120, 170)] * 10)[1] == 0.9
+    # too few games, or nothing to fit a line through: no correction
+    assert model.total_fix(pairs[:399]) == (0.0, 1.0) and model.total_fix([(150, 140)] * 500) == (0.0, 1.0) and model.total_fix([]) == (0.0, 1.0)
+    assert model.total_fix(pairs[:50], min_games=40)[1] == pytest.approx(1.2)
+    # into the ratings: the two teams' scoring levels still add up to the game's total, corrected
+    rat = {1: {"name": "A", "rating": 1.1, "ppg": 70.0}, 2: {"name": "B", "rating": 1.0, "ppg": 80.0}, 3: {"name": "C", "rating": 0.9}}
+    model.apply_total_fix(rat, (-30.0, 1.2))
+    assert rat[1]["ppg"] == pytest.approx(69.0) and rat[2]["ppg"] == pytest.approx(81.0) and (rat[1]["ppg_raw"], rat[2]["ppg_raw"]) == (70.0, 80.0)
+    assert "ppg" not in rat[3]
+    p = model.predict({"away_id": 1, "home_id": 2, "away": "A", "home": "B"}, rat)
+    assert p["total"] == pytest.approx(-30 + 1.2 * 150) and p["total_raw"] == pytest.approx(150.0) and p["pick"] == "A"
+    model.apply_total_fix(rat, (0.0, 1.0))                                    # a second correction starts from the uncorrected level again
+    assert rat[1]["ppg"] == 70.0 and rat[1]["ppg_raw"] == 70.0
+    plain = {1: {"name": "A", "rating": 1.1, "ppg": 70.0}, 2: {"name": "B", "rating": 1.0, "ppg": 80.0}}
+    q = model.predict({"away_id": 1, "home_id": 2, "away": "A", "home": "B"}, plain)
+    assert q["total"] == q["total_raw"] == 150.0                              # no correction: the two are the same number
+    assert model.predict({"away_id": 1, "home_id": 9, "away": "A", "home": "?"}, plain)["total_raw"] is None
+
+
+def test_the_ledger_keeps_the_uncorrected_total(tmp_path):
+    assert ledger.FIELDS[-1] == "total_raw"
+    rows = []
+    pred = {"when": "Dec 28, 2026 7:00 PM ET", "away_id": 1, "away": "A", "home_id": 2, "home": "B", "away_rating": 1.0, "home_rating": 1.1,
+            "pick": "B", "differential": 0.05, "strong_pick": "", "total": 141.6, "total_raw": 145.04, "fh_pick": "B", "fh_margin": 4.7}
+    assert ledger.lock(rows, "2026-12-28", [pred], "2026-27", "t") == 1
+    assert (rows[0]["total"], rows[0]["total_raw"]) == ("141.6", "145.0")
+    ledger.lock(rows, "2026-12-28", [dict(pred, away_id=3, away="C", total_raw=None)], "2026-27", "t")       # an older model.py: no such number
+    assert rows[1]["total_raw"] == ""
+    p = tmp_path / "ledger.csv"
+    ledger.save(rows, p)
+    assert p.read_text().splitlines()[0].endswith(",close_fav,close_spread,close_total,total_raw")
+    assert [r["total_raw"] for r in ledger.load(p)] == ["145.0", ""]
+    # a ledger saved before the column existed: empty, and grading still goes by the published total
+    old = p.read_text().splitlines()
+    p.write_text("\n".join(line.rsplit(",", 1)[0] for line in old) + "\n")
+    back = ledger.load(p)
+    assert [r["total_raw"] for r in back] == ["", ""]
+    ledger.grade(back, "2026-12-28", [{"away_id": 1, "home_id": 2, "away_pts": 70, "home_pts": 80, "away_h1": 30, "home_h1": 35}])
+    assert back[0]["total_error"] == "8.4"
+
+
+def test_the_build_keeps_the_stat_lines_and_corrects_the_totals(tmp_path, monkeypatch, capsys):
+    import gamelines
+    build, run, calls, games = _hub_world(tmp_path, monkeypatch)
+    A, B = (22, 55, 12, 16, 8, 22, 11, 60), (26, 58, 14, 18, 9, 25, 10, 70)
+    stats = [stats_row(i, f"T{i}") for i in range(3, 321)] + [stats_row(500, "Tennessee", team=unit(320, 600, 160, 200, 110, 260, 90, 860)),
+                                                             stats_row(600, "Wofford")]
+    feed = {"rows": stats + [stats_row(1, "T1", games=1, team=unit(*A), opp=unit(*B)), stats_row(2, "T2", games=1, team=unit(*B), opp=unit(*A))]}
+    last = [dict(r, season=2026, seasonLabel="2025-26", games=30) for r in stats + [stats_row(1, "T1"), stats_row(2, "T2")]]
+    monkeypatch.setattr(fetch, "team_stats", lambda s: feed["rows"] if s == 2027 else last)
+    real = gamelines.path(2027)
+    before = real.read_bytes() if real.exists() else None
+    # six graded picks from the last three weeks: where the model said x, the games came out near -20 + 1.1 x
+    monkeypatch.setattr(config, "TOTAL_FIX_MIN_GAMES", 5)
+    past = [("2026-11-03", 140, 134), ("2026-11-04", 145, 140), ("2026-11-05", 150, 145), ("2026-11-06", 155, 151),
+            ("2026-11-06", 160, 156), ("2026-11-07", 165, 161), ("2026-10-15", 150, 250)]                # the last one is too old to count
+    old = [_pick(d, 10 + i, f"T{10 + i}", 30 + i, f"T{30 + i}", f"T{30 + i}", total=f"{x}.0", away_pts=str(y // 2 - 4), home_pts=str(y - y // 2 + 4),
+                 pick_correct="1", total_error="0.0") for i, (d, x, y) in enumerate(past)]
+    ledger.save(old, tmp_path / "ledger.csv")
+    shift, k = model.total_fix([(float(x), y) for _, x, y in past[:6]])
+    assert 0.9 < k < 1.25 and shift < 0
+
+    run("2026-11-09 04:23")                                                # the overnight build of Nov 9
+    said = capsys.readouterr().out
+    lines_file = tmp_path / "game_lines_2027.json"
+    state = gamelines.load(2027, lines_file)
+    # T1 at T2 on Nov 8 (60-70) is the change in those two teams' totals; nobody else's feed adds up to a result
+    assert [ln[:6] for ln in state["lines"]] == [[1, "2026-11-08", "2026-11-08", 1, [2], -1.0], [2, "2026-11-08", "2026-11-08", 1, [1], 1.0]]
+    assert state["lines"][0][6] == [22, 55, 0, 12, 16, 8, 22, 11, 60] and state["lines"][0][7] == [26, 58, 0, 14, 18, 9, 25, 10, 70]
+    assert "stat lines: 2 new, 2 in all, 320 teams waiting for a result" in said
+    assert "only 2 stat lines: this season rated from its totals (stretched x" in said             # far too few to rate from yet
+    assert (real.read_bytes() if real.exists() else None) == before                               # the real file is never the scratch build's
+    # the day's pick carries both totals: the published one is the correction of the other
+    row = [r for r in ledger.load(tmp_path / "ledger.csv") if r["date"] == "2026-11-09"][0]
+    assert f"totals corrected from 6 games of the last 21 days: x{k:.2f} {shift:+.1f}" in said
+    assert float(row["total"]) == pytest.approx(shift + k * float(row["total_raw"]), abs=0.11) and row["total"] != row["total_raw"]
+    assert [r["total_raw"] for r in ledger.load(tmp_path / "ledger.csv") if r["date"] < "2026-11-09"] == [""] * 7      # older picks are left alone
+
+    # a refresh has no new stats: the file is not touched, and the ratings come out the same
+    stamp = lines_file.stat().st_mtime_ns
+    run("2026-11-09 08:45", "--refresh")
+    said = capsys.readouterr().out
+    assert lines_file.stat().st_mtime_ns == stamp and "in all" not in said and "totals corrected from 6 games" in said
+    # the next morning T1 has played again: its second line is what its totals grew by
+    games.append(game(40, "2026-11-10T01:00:00Z", "T1", 1, "T5", 5, "final", 81, 77, [40, 41], [38, 39]))
+    C, D = (30, 61, 9, 12, 12, 27, 13, 81), (27, 59, 11, 15, 7, 21, 14, 77)
+    feed["rows"] = stats + [stats_row(1, "T1", games=2, team=unit(*[a + b for a, b in zip(A, C)]), opp=unit(*[a + b for a, b in zip(B, D)])),
+                            stats_row(2, "T2", games=1, team=unit(*B), opp=unit(*A))]
+    run("2026-11-10 04:23")
+    said = capsys.readouterr().out
+    state = gamelines.load(2027, lines_file)
+    assert "stat lines: 1 new, 3 in all" in said and state["lines"][2][:6] == [1, "2026-11-09", "2026-11-09", 1, [5], -1.0]
+    assert state["lines"][2][6][-1] == 81 and state["lines"][2][7][-1] == 77
+    # a file that was lost and started again (hundreds of lines, but each lumping many games): the build says so,
+    # loudly, rates this season from its totals and leaves the file for `gamelines.py --from-history` to rebuild
+    good = lines_file.read_text(encoding="utf-8")
+    lumped = dict(state, lines=state["lines"] + [[t, "2026-11-01", "2026-11-07", 5, [3, 4, 5, 6, 7], 0.0, [100, 250, 0, 60, 80, 40, 110, 55, 300],
+                                                  [100, 250, 0, 60, 80, 40, 110, 55, 300]] for t in range(3, 300)])
+    gamelines.save(lumped, lines_file)
+    assert run("2026-11-10 08:45", "--refresh") == 0
+    said = capsys.readouterr().out
+    assert "! stat lines cover only" in said and "this season rated from its totals (stretched x" in said and "gamelines.py --from-history" in said
+    assert "rated game by game" not in said
+    lines_file.write_text(good, encoding="utf-8")
+    # switched off: the file is left alone and nothing is said about it
+    monkeypatch.setattr(config, "GAME_BY_GAME", False)
+    monkeypatch.setattr(config, "TOTAL_FIX_DAYS", 0)
+    stamp = lines_file.stat().st_mtime_ns
+    run("2026-11-11 04:23")
+    said = capsys.readouterr().out
+    assert lines_file.stat().st_mtime_ns == stamp and "stat lines" not in said and "totals" not in said
+    # and nothing in either step can stop a build: it says what went wrong and carries on with what it had
+    monkeypatch.setattr(config, "GAME_BY_GAME", True)
+    monkeypatch.setattr(config, "TOTAL_FIX_DAYS", 21)
+    monkeypatch.setattr(gamelines, "update", lambda *a, **k: 1 / 0)
+    monkeypatch.setattr(model, "total_fix", lambda *a, **k: [][0])
+    assert run("2026-11-12 04:23") == 0
+    said = capsys.readouterr().out
+    assert "! game-by-game ratings: division by zero (this season rated from its totals)" in said
+    assert "! totals correction: list index out of range (totals left as they are)" in said and "done" in said

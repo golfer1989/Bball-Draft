@@ -28,6 +28,10 @@ try:
     import teamdata                 # the Rankings page and the team pages
 except ImportError:                 # that file is not in the repo (yet): everything else builds as before
     teamdata = None
+try:
+    import gamelines                # per-game stat lines, for the game-by-game ratings
+except ImportError:                 # without that file the ratings come from the season totals, as before
+    gamelines = None
 
 ROOT = Path(__file__).resolve().parent
 DATA = ROOT / "data"
@@ -609,8 +613,67 @@ def season_ratings(season, today, sos_weight=None):
     return label, rat, gp
 
 
-def current_ratings(today):
+def by_game(season, today, rat, prev, gp):
+    """This season's ratings rated game by game (model.game_by_game), from the per-game stat lines
+    gamelines.py keeps. A run that has just downloaded the stats feed first moves every team forward
+    to it. Whatever goes wrong here costs the improvement and never the build: the ratings from the
+    season totals come back as they were."""
+    if not getattr(config, "GAME_BY_GAME", False) or gamelines is None or not hasattr(model, "game_by_game"):
+        return rat
+    try:
+        lines_file = DATA / f"game_lines_{season}.json"
+        state = gamelines.load(season, lines_file)
+        feed = SEASON_STATS.get(season, (None, None, None))[2]
+        games_file = RAW / f"season_games_{season}.json"
+        if not REFRESH and feed and games_file.exists():
+            games = json.loads(games_file.read_text(encoding="utf-8")).get("games", [])
+            did = gamelines.update(state, feed, games, today.isoformat())
+            if any(did[k] for k in ("new", "skipped", "corrected")):
+                gamelines.save(state, lines_file)
+            log(f"  stat lines: {did['new']} new, {len(state['lines'])} in all"
+                + (f", {did['waiting']} teams waiting for a result" if did["waiting"] else "")
+                + (f", {did['skipped']} games skipped (never added up)" if did["skipped"] else ""))
+        out, info = model.game_by_game(rat, gamelines.lines(state), prev, gp)
+        if info["game_by_game"]:
+            log(f"  this season rated game by game: {info['teams']} teams, {info['lines']} stat lines, "
+                f"stretched x{info['stretch']:.2f} to last season's spread")
+        elif info["lines"] >= 200 or len(state["lines"]) >= 200:
+            # plenty of lines but not for the season's games: the file was lost and started again
+            log(f"  ! stat lines cover only {info.get('covered', 0):.0%} of this season's games: this season rated from "
+                f"its totals (stretched x{info['stretch']:.2f}). `python gamelines.py --from-history` rebuilds the file")
+        else:
+            log(f"  only {info['lines']} stat lines: this season rated from its totals (stretched x{info['stretch']:.2f})")
+        return out
+    except Exception as e:                                  # noqa: BLE001 - never worth a failed build
+        log(f"  ! game-by-game ratings: {e} (this season rated from its totals)")
+        return rat
+
+
+def correct_totals(rat, rows, today):
+    """Fit model.total_fix on the ledger's last TOTAL_FIX_DAYS days of final scores and put it into
+    the ratings. The fit is always made on the uncorrected projection (the ledger's total_raw; picks
+    from before the correction existed only have the one total, which was uncorrected)."""
+    days = getattr(config, "TOTAL_FIX_DAYS", 0)
+    if not days or rows is None or not hasattr(model, "total_fix"):
+        return
+    try:
+        lo, hi = (today - timedelta(days=days)).isoformat(), today.isoformat()
+        pairs = [(float(r.get("total_raw") or r["total"]), int(r["away_pts"]) + int(r["home_pts"]))
+                 for r in rows if lo <= r["date"] < hi and r["away_pts"] != "" and (r.get("total_raw") or r["total"])]
+        shift, k = model.total_fix(pairs)
+        if (shift, k) == (0.0, 1.0):
+            log(f"  totals: no correction ({len(pairs)} finished games in the last {days} days)")
+            return
+        model.apply_total_fix(rat, (shift, k))
+        log(f"  totals corrected from {len(pairs)} games of the last {days} days: x{k:.2f} {shift:+.1f} "
+            f"(a 130 becomes {shift + k * 130:.1f}, a 160 becomes {shift + k * 160:.1f})")
+    except Exception as e:                                  # noqa: BLE001 - never worth a failed build
+        log(f"  ! totals correction: {e} (totals left as they are)")
+
+
+def current_ratings(today, rows=None):
     """This season's ratings blended with last season's (see config.BLEND_GAMES).
+    rows = the ledger: with it the projected totals get their correction (correct_totals).
     Returns (ratings, season label for the ledger, note for the website)."""
     s0 = config.season_for(today)
     # last season's ratings carry over with a heavier schedule adjustment (config.SOS_WEIGHT_PREV)
@@ -619,7 +682,8 @@ def current_ratings(today):
     if cur and prev:
         label, rat, gp = cur
         med = statistics.median(gp.values()) if gp else 0
-        blended = model.blend(prev[1], rat, gp)
+        blended = model.blend(prev[1], by_game(s0, today, rat, prev[1], gp), gp)
+        correct_totals(blended, rows, today)
         done = sum(1 for g in gp.values() if g >= config.BLEND_GAMES)
         note = (f"{prev[0]} stats fading into {label} (median {med:g} game{'s' if med != 1 else ''} played"
                 + (f", {done} teams fully on this season" if done else "") + ")")
@@ -746,7 +810,7 @@ def main():
     # (team logos/colors are cosmetic: a failed download of the team list just means plain badges)
     raw_teams, _ = _cache("teams", fetch.teams)
     teams = fetch.parse_teams(raw_teams)
-    rat, season, stats_note = current_ratings(today)
+    rat, season, stats_note = current_ratings(today, rows)
     log(f"  {stats_note}")
     gone = drop_departed(rat, teams)
     if gone:
