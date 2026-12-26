@@ -27,6 +27,15 @@ fit to results instead of the 40/25/20/15 rule of thumb:
 Replayed on every game of Nov 2-22, 2026 with only that morning's data: 728-202 (78.3%) against
 715-215 for the old inputs, and the average miss on the margin fell from 10.53 to 10.37 points.
 
+Dec 2026: this season is rated game by game (game_by_game below). Each game's four factors are
+credited against the opponent they were produced against and the floor they were produced on,
+instead of one schedule correction on the season totals, and the result is stretched to the spread
+last season's ratings had. Replayed on every game of Nov 1 - Dec 23, 2026 from each morning's data:
+the average miss on the margin fell from 10.13 to 9.92 points (December: 10.02 to 9.53; the betting
+line: 9.18), and December's winners rose from 75.4% to 76.7%. The projected total is corrected each
+morning from the last three weeks of final scores (total_fix below): it had been running 2.3 points
+high in December and was squeezed toward the middle.
+
 Added on top of the spreadsheet (Oct 2026):
   Strength of schedule: the rating is credited (or docked) for how strong the opponents
     each team actually played were, measured from game results (schedule_adjust below).
@@ -204,6 +213,209 @@ def blend(prev, cur, games_played, n_full=None, n_total=None):
     return out
 
 
+# ---------------- Dec 2026: this season rated game by game ----------------
+FACTORS = ("efg", "tov", "orb", "ftr")
+# the totals in a stat line (gamelines.py keeps them), in this order: what the team did, and what it allowed
+FGM, FGA, TPM, FTM, FTA, ORB, DRB, TOV, PTS = range(9)
+
+
+def _factor_obs(t, o):
+    """Each factor's (value, weight) for an offense with totals `t` against a defense that allowed `o`:
+    effective FG% per shot, turnovers per play, offensive rebounds per chance, free throws made per shot."""
+    plays = t[FGA] + 0.44 * t[FTA] + t[TOV]
+    chances = max(1.0, t[ORB] + o[DRB])
+    return (((t[FGM] + 0.5 * t[TPM]) / t[FGA], t[FGA]), (t[TOV] / plays, plays),
+            (t[ORB] / chances, chances), (t[FTM] / t[FGA], t[FGA]))
+
+
+def adjusted_factors(lines, prior=None):
+    """Opponent-adjusted four factors from per-game stat lines.
+    lines = [{"team": id, "opps": [ids], "site": +1 home / -1 away / 0 neutral, "t": totals the team
+    put up, "o": totals it allowed}, ...] (one per game; a line covering several games carries their
+    opponents and the average site).
+
+    For each factor every game says: value = average + this offense + that defense + home edge x site.
+    Solving all games at once (least squares, weighted by shots, plays or rebound chances) gives each
+    team an offense number and a defense number that no longer depend on who it happened to play.
+    `prior` games at the average are added for every team, so two or three games cannot make a team
+    look extreme. Opponents from outside Division I share one slot.
+
+    Returns {team_id: {"efg": (on offense, allowed on defense), "tov": ..., "orb": ..., "ftr": ...}}:
+    what the team would do against an average opponent on a neutral floor."""
+    prior = getattr(config, "GAME_LINES_PRIOR", 0.25) if prior is None else prior
+    lines = [ln for ln in lines if ln["t"][FGA] > 0 and ln["o"][FGA] > 0 and ln["opps"]]
+    if not lines:
+        return {}
+    teams = sorted({ln["team"] for ln in lines})
+    pos = {t: i for i, t in enumerate(teams)}
+    nt = len(teams) + 1
+    other = nt - 1                                        # every non-Division I opponent
+    n = 2 * nt + 2                                        # offenses, defenses, the average, the home edge
+    off_i, def_i, site, ys, ws = [], [], [], [[] for _ in FACTORS], [[] for _ in FACTORS]
+    several = []                                          # the few lines that cover more than one game
+
+    def add(o, d, s, obs):
+        off_i.append(o)
+        def_i.append(d)
+        site.append(s)
+        for k, (y, w) in enumerate(obs):
+            ys[k].append(y)
+            ws[k].append(w)
+
+    for ln in lines:
+        me = pos[ln["team"]]
+        opps = [pos.get(x, other) for x in ln["opps"]]
+        mine = _factor_obs(ln["t"], ln["o"])
+        if len(opps) == 1:
+            add(me, opps[0], ln["site"], mine)
+        else:                                             # one number against the average of those defenses
+            several.append(([me] + [nt + d for d in opps] + [2 * nt, 2 * nt + 1],
+                            [1.0] + [1.0 / len(opps)] * len(opps) + [1.0, float(ln["site"])], mine))
+        if all(x == other for x in opps):                 # that opponent has no line of its own: its offense is in this one
+            add(other, me, -ln["site"], _factor_obs(ln["o"], ln["t"]))
+    cols = np.stack([np.array(off_i), np.array(def_i) + nt, np.full(len(off_i), 2 * nt), np.full(len(off_i), 2 * nt + 1)])
+    vals = np.stack([np.ones(len(off_i)), np.ones(len(off_i)), np.ones(len(off_i)), np.array(site, dtype=float)])
+    sol = {}
+    for k, f in enumerate(FACTORS):
+        y, w = np.array(ys[k]), np.array(ws[k])
+        a, b = np.zeros((n, n)), np.zeros(n)
+        for i in range(4):
+            np.add.at(b, cols[i], w * vals[i] * y)
+            for j in range(4):
+                np.add.at(a, (cols[i], cols[j]), w * vals[i] * vals[j])
+        for idx, val, obs in several:
+            yk, wk = obs[k]
+            for i, vi in zip(idx, val):
+                b[i] += wk * vi * yk
+                for j, vj in zip(idx, val):
+                    a[i, j] += wk * vi * vj
+        pen = np.zeros(n)
+        pen[:2 * nt] = prior * w.mean()                   # `prior` average games at the middle value
+        s = np.linalg.solve(a + np.diag(pen) + 1e-9 * np.eye(n), b)
+        # How much of a number is "the average" and how much is the team is arbitrary until the team
+        # numbers are centered: then a team's offense reads as what it does against an average defense.
+        mo, md = s[:nt - 1].mean(), s[nt:2 * nt - 1].mean()
+        s[:nt] -= mo
+        s[nt:2 * nt] -= md
+        s[2 * nt] += mo + md
+        sol[f] = s
+    return {t: {f: (float(sol[f][2 * nt] + sol[f][i]), float(sol[f][2 * nt] + sol[f][nt + i])) for f in FACTORS}
+            for t, i in pos.items()}
+
+
+def _to_last_seasons_spread(rat, prev, games_played):
+    """Stretch (or shrink) a set of this season's ratings around its average so that it is spread
+    across teams the way last season's ratings were. How far apart Division I's teams are changes
+    little from year to year; what a partial season measures does: in December 2026 this season's
+    ratings spread 7 points where last season's spread 10, and games the model had by 24 ended 32
+    apart. Offense and defense move with the rating. Returns (new ratings, the stretch); the
+    ratings come back untouched with a stretch of 1.0 when there is too little to measure."""
+    ids = [t for t in rat if t in prev and games_played.get(t, 0) >= 1 and "rating" in prev[t]]
+    if len(ids) < 30:
+        return rat, 1.0
+    now = float(np.std([rat[t]["rating"] for t in ids]))
+    then = float(np.std([prev[t]["rating"] for t in ids]))
+    if not now or not then:
+        return rat, 1.0
+    k = then / now
+    mid = {f: float(np.mean([rat[t][f] for t in ids])) for f in ("rating", "offense", "defense")}
+    return {t: dict(r, **{f: mid[f] + k * (r[f] - mid[f]) for f in mid}) for t, r in rat.items()}, k
+
+
+def game_by_game(cur, lines, prev, games_played):
+    """This season's ratings, rated game by game.
+    cur = this season's ratings from the season totals (ratings() + schedule_adjust()), prev = last
+    season's, lines = the season's per-game stat lines (see adjusted_factors).
+
+      1. adjusted_factors() credits every game against its opponent and floor;
+      2. the same weights as team_rating() turn the adjusted factors into offense + defense;
+      3. the result is stretched to the spread last season's ratings had;
+      4. a team's first GAME_LINES_FULL games are phased in: until then its rating is part season
+         totals (stretched the same way), part game by game. A team with no lines keeps the season
+         totals.
+
+    The schedule number ("sos") stays for the schedule ranks, but it is no longer added to the
+    rating: the opponents are already in the factors, and adding it again made the replay worse.
+
+    Only lines of one to GAME_LINES_MAX_GAMES games are used: a line that lumps many games together
+    (a stat-lines file started again in mid-season begins with one such line per team) says almost
+    nothing about any one opponent, and rating from those is far worse than the season totals. With
+    fewer than 200 usable lines (a new season's first days), or usable lines for less than
+    GAME_LINES_COVER of the games the teams have played (a lost file), the season totals are used,
+    stretched. Returns (ratings, facts for the build log)."""
+    full = getattr(config, "GAME_LINES_FULL", 8)
+    most = getattr(config, "GAME_LINES_MAX_GAMES", 3)
+    live, k_live = _to_last_seasons_spread(cur, prev, games_played)
+    lines = [ln for ln in lines if 1 <= ln.get("n", 1) <= most]
+    played = {}
+    for ln in lines:
+        played[ln["team"]] = played.get(ln["team"], 0) + ln.get("n", 1)
+    season = sum(games_played.get(t, 0) for t in cur)
+    covered = sum(min(played.get(t, 0), games_played.get(t, 0)) for t in cur) / season if season else 0.0
+    info = {"lines": len(lines), "teams": 0, "stretch": k_live, "game_by_game": False, "covered": covered}
+    enough = len(lines) >= 200 and covered >= getattr(config, "GAME_LINES_COVER", 0.8)
+    adj = adjusted_factors(lines) if enough else {}
+    if not adj:
+        return live, info
+    rated = {}
+    for tid, r in cur.items():
+        v = adj.get(tid)
+        if not v:
+            continue
+        offense = (config.W_SHOOT * v["efg"][0] + config.W_TOV * (1 - v["tov"][0])
+                   + config.W_REB * v["orb"][0] + config.W_FT * v["ftr"][0])
+        defense = (config.W_SHOOT * (1 - v["efg"][1]) + config.W_TOV * v["tov"][1]
+                   + config.W_REB * (1 - v["orb"][1]) + config.W_FT * (1 - v["ftr"][1]))
+        rated[tid] = dict(r, offense=offense, defense=defense, rating=offense + defense)
+    rated, k = _to_last_seasons_spread(rated, prev, games_played)
+    out = {}
+    for tid, r in live.items():
+        g = rated.get(tid)
+        if not g:
+            out[tid] = r
+            continue
+        w = min(1.0, played.get(tid, 0) / full) if full else 1.0
+        m = dict(g, **{f: (1 - w) * r[f] + w * g[f] for f in ("rating", "offense", "defense")})
+        m["raw_rating"] = m["rating"]                      # no schedule term on top (see above)
+        out[tid] = m
+    info.update(teams=len(rated), stretch=k, game_by_game=True)
+    return out, info
+
+
+def total_fix(pairs, min_games=None, limits=None):
+    """The correction for the projected total, fitted on recent games: (shift, stretch), applied as
+    total = shift + stretch x total.
+    pairs = [(the uncorrected projected total, the actual total), ...] for the last few weeks.
+    The projected total is the two teams' average game totals added. That number drifts (it ran 2.3
+    points high through December 2026) and it is squeezed toward the middle: two slow, low-scoring
+    teams finish lower than their averages added up say. A straight-line fit of what happened on
+    what was projected takes both out. The stretch is kept inside `limits`; with fewer than
+    `min_games` games there is no correction: (0.0, 1.0)."""
+    min_games = getattr(config, "TOTAL_FIX_MIN_GAMES", 400) if min_games is None else min_games
+    lo, hi = getattr(config, "TOTAL_FIX_STRETCH", (0.9, 1.25)) if limits is None else limits
+    if len(pairs) < max(2, min_games):
+        return 0.0, 1.0
+    x = np.array([p[0] for p in pairs], dtype=float)
+    y = np.array([p[1] for p in pairs], dtype=float)
+    if float(np.std(x)) < 1e-9:
+        return 0.0, 1.0
+    b = float(np.polyfit(x, y, 1)[0])
+    b = min(max(b, lo), hi)
+    return float(y.mean() - b * x.mean()), b
+
+
+def apply_total_fix(rat, fix):
+    """Put total_fix's correction into the ratings: each team's scoring level ("ppg") becomes
+    shift / 2 + stretch x ppg, so the two teams' numbers still add up to the game's total and every
+    page that adds them gets the corrected one. The uncorrected level stays in "ppg_raw"."""
+    shift, k = fix
+    for r in rat.values():
+        if "ppg" in r:
+            r["ppg_raw"] = r.get("ppg_raw", r["ppg"])
+            r["ppg"] = shift / 2.0 + k * r["ppg_raw"]
+    return rat
+
+
 def predict(game, rat, first_half=None):
     """game has away_id/home_id/away/home. first_half is no longer used (the 1H pick now
     follows the full-game projection); the argument stays so older callers keep working."""
@@ -211,7 +423,7 @@ def predict(game, rat, first_half=None):
     row = dict(game)
     if not a or not h:
         row.update(away_rating=None, home_rating=None, pick=None, differential=None,
-                   strong_pick="", total=None, fh_pick=None, fh_margin=None)
+                   strong_pick="", total=None, total_raw=None, fh_pick=None, fh_margin=None)
         return row
     home_edge = 0.0 if game.get("neutral") else config.HOME_COURT_POINTS
     margin = config.POINTS_PER_RATING * (h["rating"] - a["rating"]) + home_edge   # + = home wins
@@ -224,6 +436,8 @@ def predict(game, rat, first_half=None):
         differential=diff, margin=margin,
         strong_pick=pick if diff > config.STRONG_PICK_GAP else "",
         total=a["ppg"] + h["ppg"],
+        # the same total before total_fix's correction (the ledger keeps it: the next corrections are fitted on it)
+        total_raw=a.get("ppg_raw", a["ppg"]) + h.get("ppg_raw", h["ppg"]),
         # first half: same side as the game pick, leading by its usual share of the final margin
         fh_pick=pick, fh_margin=max(getattr(config, "FIRST_HALF_SHARE", 0.55) * abs(margin), 0.5),
     )

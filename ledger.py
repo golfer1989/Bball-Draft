@@ -10,7 +10,10 @@ FIELDS = ["game_key", "date", "when", "away_id", "away", "home_id", "home",
           "away_pts", "home_pts", "pick_correct", "strong_correct", "total_error", "fh_correct", "neutral",
           "line_fav", "line_spread", "line_total", "line_book",
           # the last line seen before tip-off (the first one, at pick time, stays in the columns above)
-          "close_fav", "close_spread", "close_total"]
+          "close_fav", "close_spread", "close_total",
+          # the projected total before the daily correction (model.total_fix). "total" is the published,
+          # corrected one. Empty on picks from before Dec 2026: their total was never corrected.
+          "total_raw"]
 
 
 def key(date, away_id, home_id):
@@ -68,6 +71,7 @@ def lock(rows, date, preds, season, stamp):
             "fh_correct": "", "neutral": "1" if p.get("neutral") else "",
             "line_fav": "", "line_spread": "", "line_total": "", "line_book": "",
             "close_fav": "", "close_spread": "", "close_total": "",
+            "total_raw": _fmt(p.get("total_raw"), 1),
         })
         have.add(k)
         added += 1

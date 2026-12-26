@@ -17,8 +17,8 @@ CT = ZoneInfo("America/Chicago")    # site timestamps
 W_SHOOT, W_TOV, W_REB, W_FT = 0.42, 0.37, 0.14, 0.07
 # The ratings changed scale with the formula above. Anything saved from an older formula that
 # compares ratings across days (the Rankings page's "moved up / down") starts over when this
-# number changes.
-MODEL_VERSION = 2
+# number changes. 3 = Dec 2026: this season rated game by game (GAME_BY_GAME below).
+MODEL_VERSION = 3
 
 # "Strong Pick" when the projected edge (rating gap incl. home court, in rating units) is
 # bigger than this. 0.10 = a 17-point projected margin (17 / POINTS_PER_RATING).
@@ -106,6 +106,82 @@ SOS_WEIGHT = 1.0
 # 1.5 and 10.49 at 2.5). This season's own weight (SOS_WEIGHT) makes no measurable difference
 # yet, with six games a team; test both again in January.
 SOS_WEIGHT_PREV = 2.0
+
+# ---------------- Dec 2026: this season rated game by game ----------------
+# Until now this season's rating came from each team's season totals, with one correction for how
+# strong its schedule was (SOS_WEIGHT). With this on, every game's four factors are credited
+# against the opponent they were put up against and the floor they were put up on
+# (model.game_by_game), from per-game stat lines the build keeps in data/game_lines_<season>.json
+# (gamelines.py; no extra data calls). The result is stretched each morning to the spread last
+# season's ratings had: in December this season's ratings spread 7 points across teams where last
+# season's spread 10, and games the model had by 20 to 30 points (24 on average) ended 32 apart.
+#
+# Replay of all 2,212 graded games of Nov 1 - Dec 23, 2026, each from that morning's data:
+#                          winners   average miss on the margin
+#   season totals (before)  75.5%     10.13 points   (December: 75.4%, 10.02)
+#   game by game            75.8%      9.92          (December: 76.7%,  9.53)
+#   the betting line        75.7%      9.42          (December: 75.4%,  9.18; games with a spread)
+# The gain is all from Nov 23 on (9.75 to 9.61, then 10.02 to 9.53); the first three weeks are level
+# (10.39 and 10.41). Game for game the new version misses by 0.21 points less (95% range: 0.08 to
+# 0.34, with whole days resampled), and by 0.48 less in December (0.18 to 0.78). About a third of
+# that is the stretch (season totals stretched: 10.06, December 9.84) and two thirds the game-by-game
+# crediting on top of it.
+# It does not beat the spread. The model's side covers about half the time (1094-1083), and once
+# the betting line is known the results give the model's own number no weight (-0.03, give or take
+# 0.06; the old version: 0.00). The Best Bets rules replayed on December's real lines come out the
+# same coin flip with either version: 62-59 as published, 53-52 with this one.
+# Also tried on the same replay and left out: blending this season in faster (worse), a heavier
+# schedule weight (worse), keeping a schedule term on top of the adjusted factors (worse), a
+# results-only rating mixed in (no gain), rest days, three-point and free-throw luck (no signal),
+# and counting recent games for more (a little worse at every half-life from 15 to 120 days).
+# The four factor weights above were checked again and left alone: the textbook 40/25/20/15 is
+# 0.05 points worse, and every nearby set replays within 0.03 of 42/37/14/7.
+# False = this season from its season totals again (the formula above), nothing else changes.
+GAME_BY_GAME = True
+# Games at the average added to every team before its adjusted factors are worked out, so two or
+# three games cannot make a team look extreme. Anything from 0.02 to 0.25 replays within 0.01 of
+# the same miss; 0.5 is 0.03 worse and 1.0 is 0.11 worse.
+GAME_LINES_PRIOR = 0.25
+# A team's first games are phased in: until it has this many stat lines its rating is part season
+# totals, part game by game. Only matters in November (10.45 without it, 10.41 with 4 to 10 games).
+GAME_LINES_FULL = 8
+# The safeguard for a lost or damaged stat-lines file. The build would start the file again from
+# the season totals, which gives every team one line lumping all its games so far together, and
+# rating from those is far worse than not using them: replayed with the file lost on Dec 19, the
+# next 248 games missed by 13.7 points (9.9 as built, 10.5 from the season totals, stretched) and
+# the winners fell from 78% to 69%. So a line of more than GAME_LINES_MAX_GAMES games is never
+# used (two- and three-game lines are normal: a team that played twice before the feed caught up),
+# and unless the usable lines cover GAME_LINES_COVER of the games the teams have played, this
+# season is rated from its totals, stretched, and the build log says so with a "!". The file is
+# rebuilt with `python gamelines.py --from-history`. Normal coverage was 99% or more on every
+# morning from Nov 3 on. A week without overnight builds is no trouble either: replayed with none
+# from Dec 5 to Dec 11, the lines that week's games arrived in still covered 98.9% and the week
+# after came out the same (9.70 against 9.71).
+GAME_LINES_MAX_GAMES = 3
+GAME_LINES_COVER = 0.8
+
+# ---------------- Dec 2026: the projected total is corrected every morning ----------------
+# The projected total (the two teams' average game totals added) ran 2.3 points above the final
+# score through December 2026, and it is squeezed toward the middle: where it said 130 the games
+# averaged about 124. Each morning a straight line is fitted on the last TOTAL_FIX_DAYS days of
+# final scores (what happened against what was projected, before any correction) and applied to
+# the day's totals. No betting lines are used. Same replay: the average miss on the total goes
+# from 13.95 to 13.75 points in December and from 13.83 to 13.78 for the season (the betting line:
+# 13.22 and 13.28), and the model's total sits above the line in 53% of December games instead of 71%.
+# 14, 21 and 28 days and 200 to 600 games all replay within 0.02 of each other. 0 days = off.
+#
+# Checked on a season it was not designed on: all of 2025-26 from its final scores (3,956 games
+# from mid-December on, both teams with 8 games played, each projected from that morning's
+# averages). The average miss went from 13.96 points to 13.74 and the projections stopped running
+# 1.7 points high (+0.1 after). Game for game 0.23 points closer, give or take 0.04. A shift
+# without the stretch gets half of that (13.85). 21 days was the best window there too (10 days
+# 13.81, 14 days 13.78, 28 days 13.74).
+TOTAL_FIX_DAYS = 21
+TOTAL_FIX_MIN_GAMES = 400          # fewer finished games than this in the window: no correction (a season's first days)
+# The fitted stretch is kept inside this range. It ran 1.05 to 1.24 through Dec 26, 2026. Last
+# season, left free, it wandered between 1.10 and 1.47 and a limit of 1.4, 1.5 or none replayed
+# the same as 1.25 (13.73 against 13.74), so the limit costs nothing and stops a freak fit.
+TOTAL_FIX_STRETCH = (0.9, 1.25)
 
 # ---------------- website ----------------
 SITE_NAME = "Tipoff Edge"
