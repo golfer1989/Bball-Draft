@@ -1251,8 +1251,11 @@ def team_page(p, profs, stamp, teams=None, avgs=None):
             + f'<tbody>{_factor_rows(p, avgs, teamdata.DEFENSE, "defense")}</tbody></table></div></div>'
             f'<p class="note">Scoring {ppg[0]:.1f} points a game ({_ord(ppg[1])}) and allowing {opp_ppg[0]:.1f} ({_ord(opp_ppg[1])})'
             + (f', at a pace of {p["pace"]:.0f} possessions a game' if p.get("pace") else "")
-            + '. These eight numbers are everything the model knows about a team before it adjusts for the schedule. '
-              'Effective field goal % counts a made three as one and a half makes.'
+            + ('. These are the eight things the model rates a team on, shown here as season totals. The rating weighs every '
+               'game against its opponent, so numbers piled up on a weak schedule count for less. '
+               if getattr(config, "GAME_BY_GAME", False) else
+               '. These eight numbers are everything the model knows about a team before it adjusts for the schedule. ')
+            + 'Effective field goal % counts a made three as one and a half makes.'
             + (f' <a href="{root}model.html">How the rating is built</a>.' if _there("model.html") else "") + '</p>')
     games = p["games"]
     done = [g for g in games if g["state"] == "final"]
@@ -1388,6 +1391,8 @@ def model_page(stamp, facts=None):
     f = facts or {}
     w = [round(100 * x) for x in (config.W_SHOOT, config.W_TOV, config.W_REB, config.W_FT)]
     strong_pts = config.STRONG_PICK_GAP * config.POINTS_PER_RATING
+    by_game = bool(getattr(config, "GAME_BY_GAME", False))          # this season rated game by game (model.game_by_game)
+    fix_days = getattr(config, "TOTAL_FIX_DAYS", 0)                # the daily totals correction (model.total_fix)
     n = f.get("n_teams")
     gp = f.get("median_gp")
     share = min(1.0, gp / config.BLEND_GAMES) if gp is not None and config.BLEND_GAMES else None
@@ -1402,7 +1407,10 @@ def model_page(stamp, facts=None):
         '<div class="prose">'
         '<h2>The short version</h2>'
         f'<p>Every Division I team{f" (all {n} of them)" if n else ""} gets a rating from four things it does on offense and the '
-        'same four things it allows on defense. The rating is adjusted for how strong its opponents have been. The gap between '
+        'same four things it allows on defense. '
+        + ('Every game is weighed against the opponent it was played against. ' if by_game
+           else 'The rating is adjusted for how strong its opponents have been. ')
+        + 'The gap between '
         f'two teams’ ratings, plus about {config.HOME_COURT_POINTS:g} points for the home team, becomes a projected margin and a '
         'projected score. Every pick is posted before tip-off, locked, and graded against the final score where anyone can see it.</p>'
         '<p>It began as a spreadsheet. The same formulas now run automatically every morning.</p>'
@@ -1427,15 +1435,30 @@ def model_page(stamp, facts=None):
         '<p>The weights are not a guess. They were fitted to the results of all 5,752 games between Division I teams last '
         'season, and they say that taking care of the ball matters almost as much as shooting, and that both matter far more '
         'than rebounding or free throws.</p>'
-        + ('<p>Every team page lists these eight numbers with their national ranks, so you can see exactly why a team rates '
-           'where it does. Start from the <a href="rankings.html">Rankings</a>.</p>' if _there("rankings.html") else "") +
+        + ('<p>Every team page lists these eight numbers with their national ranks, so you can see '
+           + ('what a team does well and where it gives ground. ' if by_game else 'exactly why a team rates where it does. ')
+           + 'Start from the <a href="rankings.html">Rankings</a>.</p>' if _there("rankings.html") else "") +
 
-        '<h2>Step 2: Adjust for who they played</h2>'
-        '<p>Shooting 50% against the weakest schedule in the country is not the same as doing it in a major conference. So the '
-        'model measures how strong each team’s opponents have been, using nothing but game results: who beat whom, by how much, '
-        f'and where. Margins are capped at 25 points so running up the score does not count, and home court is taken out. '
-        'A team that has played a tough schedule gets credit for it in its rating, and a team that has feasted on weak opponents '
-        'is docked.</p>'
+        (
+            '<h2>Step 2: Weigh every game against its opponent</h2>'
+            '<p>Shooting 50% against the weakest schedule in the country is not the same as doing it in a major conference. So this '
+            'season’s four factors are not read off the season totals. The model goes through the season game by game: what a '
+            'team shot, turned over, rebounded and made at the line in each game is set against what that opponent usually allows, '
+            'and against where the game was played. All the games are solved together, so each team ends up with the numbers it '
+            'would put up against an average opponent on a neutral floor. A big night against a poor defense counts for less, a '
+            'decent one against a great defense counts for more.</p>'
+            '<p>Part of a season also bunches teams closer together than they really are. In December 2026 the games the model had '
+            'by 24 points were ending 32 apart. So each morning this season’s ratings are stretched to the spread a full season '
+            f'shows. A team’s first {getattr(config, "GAME_LINES_FULL", 8)} games are phased in, so two or three games cannot make '
+            'it look extreme. The schedule rank on each team page comes from results alone: who beat whom, by how much and where, '
+            'with margins capped at 25 points so running up the score does not count.</p>'
+            if by_game else
+            '<h2>Step 2: Adjust for who they played</h2>'
+            '<p>Shooting 50% against the weakest schedule in the country is not the same as doing it in a major conference. So the '
+            'model measures how strong each team’s opponents have been, using nothing but game results: who beat whom, by how much, '
+            f'and where. Margins are capped at 25 points so running up the score does not count, and home court is taken out. '
+            'A team that has played a tough schedule gets credit for it in its rating, and a team that has feasted on weak opponents '
+            'is docked.</p>') +
 
         '<h2>Step 3: Early in the season, last year fades out</h2>'
         f'<p>Three games tell you very little about a team. So each season starts from last season’s rating, and this season’s '
@@ -1455,6 +1478,11 @@ def model_page(stamp, facts=None):
            f'games it goes by this season’s scoring alone. Tested on the first 1,200 games of the 2026-27 season, that came closer '
            f'to the final scores than waiting {config.BLEND_GAMES} games. '
            if getattr(config, "TOTAL_BLEND_GAMES", config.BLEND_GAMES) != config.BLEND_GAMES else "")
+        + (f'Each morning the total is also checked against the last {fix_days} days of final scores: when the projections have '
+           'been running high or low, or sitting too close to the middle, the day’s totals are moved by that much. '
+           'Replayed on 3,956 games of the 2025-26 season, that check cut the average miss on the total from 13.96 points '
+           'to 13.74. '
+           if fix_days else "")
         + 'Half the total goes to each side, the favorite gets half the margin added and '
         f'the underdog has it taken away. The first-half pick is the same side, leading at the break by '
         f'{100 * config.FIRST_HALF_SHARE:.0f}% of the projected final margin.</p>'
@@ -1501,8 +1529,11 @@ def model_page(stamp, facts=None):
         'home-court value, for example, was raised from 2.7 to 4 points in mid-November 2026 after two weeks of games showed home '
         'teams doing better than the model expected. A week later the four factors themselves were re-measured (effective '
         'field goal % in place of plain field goal %, free throws per shot in place of free throw %) and re-weighted, after a '
-        'replay of every game of the season showed the new version picking more winners and missing the margin by less. When a '
-        'setting changes, picks already on the record stay exactly as they were posted.</p>'
+        'replay of every game of the season showed the new version picking more winners and missing the margin by less. '
+        + ('In late December 2026 the ratings moved from season totals to game by game (step 2): replayed on the season’s first '
+           '2,212 games, the average miss on the margin fell from 10.13 points to 9.92, and December’s winners rose from 75.4% '
+           'to 76.7%. ' if by_game else "")
+        + 'When a setting changes, picks already on the record stay exactly as they were posted.</p>'
 
         '<h2>Questions people ask</h2>' + faq_html +
 
@@ -1519,8 +1550,9 @@ def model_page(stamp, facts=None):
         '</div>')
     head = f'<script type="application/ld+json">{json.dumps(ld)}</script>'
     return page(f"How the College Basketball Model Works | {config.SITE_NAME}", "model.html", body, stamp,
-                f"How the {config.SITE_NAME} college basketball model works: the four factors behind every team rating, the schedule "
-                "adjustment, how a projected score is made, how Best Bets are chosen and how every pick is locked and graded.",
+                f"How the {config.SITE_NAME} college basketball model works: the four factors behind every team rating, the "
+                + ("opponent" if by_game else "schedule")
+                + " adjustment, how a projected score is made, how Best Bets are chosen and how every pick is locked and graded.",
                 head_extra=head)
 
 
