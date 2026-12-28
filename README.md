@@ -43,7 +43,9 @@ Every Division I team is rated on four things on offense and the same four on de
 %), turnovers, offensive rebounding and free throws made per shot attempt, weighted 42 / 37 / 14 / 7. Since December
 2026 this season is rated game by game: each game's four factors are weighed against the opponent and the floor they
 were put up on, and the result is stretched to the spread a full season shows. Last season's rating fades out over a
-team's first 20 games, and the gap between two ratings plus home court becomes a projected margin and score. The full
+team's first 20 games, and from Dec 27 of each season, when conference play begins, it is dropped altogether: every team
+with 8 games played is rated on this season's games alone (`THIS_SEASON_ONLY_FROM` in `config.py`; `""` switches that
+off). The gap between two ratings plus home court becomes a projected margin and score. The full
 account, written from the code, is the site's [How the model works](https://tipoffedge.com/model.html) page.
 
 The projected total uses the same blend on a faster clock (after 8 games it goes by this season's scoring alone) and is

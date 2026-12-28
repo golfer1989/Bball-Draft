@@ -404,6 +404,8 @@ def team_hub(today, rat, rk, rows, raw_teams, teams, now, pages=True):
     # Ranks saved under another rating formula are not comparable with today's (a team would seem
     # to jump 40 places overnight), so the history starts over when the formula's version changes.
     version = getattr(config, "MODEL_VERSION", 1)
+    if _season_only(today):                      # last season dropped (config.THIS_SEASON_ONLY_FROM): a new set of ranks
+        version = f"{version}, this season only"
     if history.pop("_model", 1) != version:
         history = {}
     if not REFRESH:
@@ -413,11 +415,21 @@ def team_hub(today, rat, rk, rows, raw_teams, teams, now, pages=True):
     return teamdata.profiles(rat, rk, team, opp, raw_stats, teams, sched, history, today_str)
 
 
+def _season_only(today):
+    """Has last season been dropped from the ratings (config.THIS_SEASON_ONLY_FROM)?"""
+    return bool(getattr(config, "this_season_only", lambda d: False)(today))
+
+
+def _fade_games(today):
+    """Games a team needs before last season is out of its rating (config.fade_games)."""
+    return getattr(config, "fade_games", lambda d: config.BLEND_GAMES)(today)
+
+
 def model_facts(today, rat, rk, rows, n_teams):
     """The day's numbers for the method page: how far into the season the typical team is, the
     record so far by how confident the model was, and one real game for the worked example
     (yesterday's biggest matchup, whichever way it went)."""
-    facts = {"n_teams": n_teams}
+    facts = {"n_teams": n_teams, "blend_games": _fade_games(today), "season_only": _season_only(today)}
     got = SEASON_STATS.get(config.season_for(today))
     if got and got[0]:
         facts["median_gp"] = statistics.median(t["GP"] for t in got[0].values())
@@ -672,7 +684,8 @@ def correct_totals(rat, rows, today):
 
 
 def current_ratings(today, rows=None):
-    """This season's ratings blended with last season's (see config.BLEND_GAMES).
+    """This season's ratings blended with last season's (see config.BLEND_GAMES), and from
+    config.THIS_SEASON_ONLY_FROM on this season's alone.
     rows = the ledger: with it the projected totals get their correction (correct_totals).
     Returns (ratings, season label for the ledger, note for the website)."""
     s0 = config.season_for(today)
@@ -682,11 +695,19 @@ def current_ratings(today, rows=None):
     if cur and prev:
         label, rat, gp = cur
         med = statistics.median(gp.values()) if gp else 0
-        blended = model.blend(prev[1], by_game(s0, today, rat, prev[1], gp), gp)
+        only, n_fade = _season_only(today), _fade_games(today)
+        blended = model.blend(prev[1], by_game(s0, today, rat, prev[1], gp), gp, n_full=n_fade)
         correct_totals(blended, rows, today)
-        done = sum(1 for g in gp.values() if g >= config.BLEND_GAMES)
-        note = (f"{prev[0]} stats fading into {label} (median {med:g} game{'s' if med != 1 else ''} played"
-                + (f", {done} teams fully on this season" if done else "") + ")")
+        done = sum(1 for g in gp.values() if g >= n_fade)
+        short = sum(1 for g in gp.values() if 0 < g < n_fade)
+        if only and not short:
+            note = f"{label} stats only (median {med:g} game{'s' if med != 1 else ''} played)"
+        elif only:
+            note = (f"{label} stats only for the {done} teams with {n_fade} games played, "
+                    f"{prev[0]} still fading out for {short}")
+        else:
+            note = (f"{prev[0]} stats fading into {label} (median {med:g} game{'s' if med != 1 else ''} played"
+                    + (f", {done} teams fully on this season" if done else "") + ")")
         return blended, label, note
     if cur or prev:
         label, rat, _ = cur or prev

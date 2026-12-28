@@ -1109,10 +1109,11 @@ def rankings_page(profs, confs, stamp, teams=None, facts=None):
              '<input id="rkq" type="search" placeholder="Find a team" aria-label="Find a team" autocomplete="off">'
              '<span id="rkn" class="rkn"></span></div>')
     gp = facts.get("median_gp")
-    share = min(1.0, gp / config.BLEND_GAMES) if gp is not None and config.BLEND_GAMES else 1.0
+    fade = facts.get("blend_games") or config.BLEND_GAMES       # games until last season is out of a rating (config.fade_games)
+    share = min(1.0, gp / fade) if gp is not None and fade else 1.0
     early = (f'<p><b>Early-season note:</b> the typical team has played {gp:g} game{"s" if gp != 1 else ""}, so about '
              f'{100 * (1 - share):.0f}% of a typical rating still comes from last season’s team. That share shrinks with '
-             f'every game until a team has played {config.BLEND_GAMES}, so expect the list to move more than a poll does.</p>' if share < 1 else "")
+             f'every game until a team has played {fade}, so expect the list to move more than a poll does.</p>' if share < 1 else "")
     home = config.HOME_COURT_POINTS
     intro = ('<div class="prose wide"><p>Every Division I team, ranked by the same ratings the daily picks are made from. '
              '<b>Rating</b> is how many points better than an average Division I team the model makes a team on a neutral floor. '
@@ -1225,13 +1226,15 @@ def team_page(p, profs, stamp, teams=None, avgs=None):
         summary += (f' That is {"up" if p["move"] > 0 else "down"} {abs(p["move"])} place{"s" if abs(p["move"]) != 1 else ""} '
                     f'since {_short_date(p.get("move_since") or "")}.')
     notes = []
-    if p["new_team"]:
+    # how many games the fade lasts for this team today: config.BLEND_GAMES, or fewer once conference play has begun
+    fade = round(p["gp"] / p["blend"]) if p["gp"] and 0 < p["blend"] < 1 else config.BLEND_GAMES
+    if p["new_team"] and p["blend"] < 1:
         notes.append(f'{escape(p["name"])} is new to Division I, so there is no last season to lean on: the rating starts near the '
-                     f'bottom and is earned game by game over the first {config.BLEND_GAMES}.')
+                     f'bottom and is earned game by game over the first {fade}.')
     elif p["blend"] < 1:
         notes.append(f'Early-season note: after {p["gp"]} game{"s" if p["gp"] != 1 else ""}, about {100 * p["blend"]:.0f}% of this rating '
                      f'comes from this season and {100 * (1 - p["blend"]):.0f}% from last season’s team. Last season fades out '
-                     f'completely once a team has played {config.BLEND_GAMES} games.')
+                     f'completely once a team has played {fade} games.')
     tiles = (f'<div class="tiles"><div class="tile am"><b>#{p["place"]}</b><span>of {n} teams</span></div>'
              f'<div class="tile"><b>{_signed(p["points"])}</b><span>rating, in points</span></div>'
              f'<div class="tile"><b>#{p["off_rank"]}</b><span>offense</span></div>'
@@ -1395,9 +1398,22 @@ def model_page(stamp, facts=None):
     fix_days = getattr(config, "TOTAL_FIX_DAYS", 0)                # the daily totals correction (model.total_fix)
     n = f.get("n_teams")
     gp = f.get("median_gp")
-    share = min(1.0, gp / config.BLEND_GAMES) if gp is not None and config.BLEND_GAMES else None
+    fade = f.get("blend_games") or config.BLEND_GAMES            # games until last season is out of a rating today
+    share = min(1.0, gp / fade) if gp is not None and fade else None
     live = (f' Right now the typical team has played {gp:g} game{"s" if gp != 1 else ""}, so about {100 * share:.0f}% of a typical '
             f'rating is this season and {100 * (1 - share):.0f}% is last season.' if share is not None and share < 1 else "")
+    # from conference play on, this season only (config.THIS_SEASON_ONLY_FROM, "12-27" = Dec 27)
+    only_from = getattr(config, "THIS_SEASON_ONLY_FROM", "")
+    only_games = getattr(config, "THIS_SEASON_ONLY_GAMES", 8)
+    if only_from:
+        only_month, only_day = (int(x) for x in only_from.split("-"))
+        only_label = f'{("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")[only_month - 1]} {only_day}'
+        cutover = (f' The wait ends when conference play begins: from {only_label} on, every team that has played {only_games} '
+                   'games is rated on this season’s games alone.')
+        if f.get("season_only") and (share is None or share >= 1):
+            live = ' That is where the season is now: the ratings on this site come from this season’s games only.'
+    else:
+        cutover = ""
     faq_html = "".join(f"<h3>{escape(q)}</h3><p>{a}</p>" for q, a in MODEL_FAQ)
     ld = {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [
         {"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in MODEL_FAQ]}
@@ -1463,7 +1479,7 @@ def model_page(stamp, facts=None):
         '<h2>Step 3: Early in the season, last year fades out</h2>'
         f'<p>Three games tell you very little about a team. So each season starts from last season’s rating, and this season’s '
         f'numbers take over a little more with every game: after {config.BLEND_GAMES // 4} games a quarter of the rating is new, '
-        f'after {config.BLEND_GAMES // 2} games half, and from game {config.BLEND_GAMES} on last season is gone.{live}</p>'
+        f'after {config.BLEND_GAMES // 2} games half, and from game {config.BLEND_GAMES} on last season is gone.{cutover}{live}</p>'
         '<p>Last season’s rating also leans twice as hard on how strong a team’s schedule was, because the league a team plays '
         'in says more about next year’s team than last year’s shooting numbers do. A team that is new to Division I has no last '
         'season at all, so it starts near the bottom and earns its way up.</p>'
@@ -1533,6 +1549,9 @@ def model_page(stamp, facts=None):
         + ('In late December 2026 the ratings moved from season totals to game by game (step 2): replayed on the season’s first '
            '2,212 games, the average miss on the margin fell from 10.13 points to 9.92, and December’s winners rose from 75.4% '
            'to 76.7%. ' if by_game else "")
+        + ('On Dec 27, 2026, with conference play about to begin, last season’s ratings were dropped for the rest of the '
+           'season (step 3): over the last ten days of games before that, 412 of them, rating teams on this season alone '
+           'came out level with keeping last season in, 10.00 points off against 9.94. ' if only_from else "")
         + 'When a setting changes, picks already on the record stay exactly as they were posted.</p>'
 
         '<h2>Questions people ask</h2>' + faq_html +
