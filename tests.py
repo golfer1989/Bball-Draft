@@ -2285,6 +2285,17 @@ def test_rankings_and_team_pages_come_out_of_the_build(tmp_path, monkeypatch):
     again = json.loads((tmp_path / "rank_history.json").read_text())
     assert sorted(again) == ["2026-11-11", "_model"] and again["_model"] == config.MODEL_VERSION
     assert "Places moved since" not in (docs / "rankings.html").read_text()
+    # ...and the same on the day last season is dropped from the ratings (config.THIS_SEASON_ONLY_FROM):
+    # every team's rank can move that morning, so the ranks before it are not kept to compare with
+    run("2026-11-12 04:23")
+    assert sorted(json.loads((tmp_path / "rank_history.json").read_text())) == ["2026-11-11", "2026-11-12", "_model"]
+    with monkeypatch.context() as cut:
+        cut.setattr(config, "THIS_SEASON_ONLY_FROM", "11-13")
+        run("2026-11-13 04:23")
+        dropped = json.loads((tmp_path / "rank_history.json").read_text())
+        assert sorted(dropped) == ["2026-11-13", "_model"] and dropped["_model"] == f"{config.MODEL_VERSION}, this season only"
+        assert "Places moved since" not in (docs / "rankings.html").read_text()
+        assert "stats only" in (docs / "index.html").read_text() and "fading into" not in (docs / "index.html").read_text()
     # a re-run of an earlier day by hand never touches the rankings (they are today's)
     before = (docs / "rankings.html").read_bytes()
     monkeypatch.setattr("sys.argv", ["build.py", "--date", "2026-11-09"])
@@ -2682,6 +2693,83 @@ def test_a_game_page_is_saved_again_only_when_something_on_it_changed(tmp_path, 
     games[2].update(status="final", awayPoints=60, homePoints=75)
     run("2026-11-10 04:23")
     assert page.read_text() != first and "Final" in page.read_text()
+
+
+# ---------------- Dec 27, 2026: this season only, from conference play on ----------------
+def test_last_season_is_dropped_when_conference_play_begins(monkeypatch):
+    """Cory's call on Dec 27, 2026: from conference play on, the ratings use this season's games only
+    (config.THIS_SEASON_ONLY_FROM). The replay beside that setting says it costs nothing by then."""
+    import build
+    assert config.THIS_SEASON_ONLY_FROM == "12-27" and config.THIS_SEASON_ONLY_GAMES == 8 and config.BLEND_GAMES == 20
+    on = config.this_season_only
+    assert not on(date(2026, 11, 10)) and not on(date(2026, 12, 26))
+    assert on(date(2026, 12, 27)) and on(date(2027, 1, 15)) and on(date(2027, 4, 5))
+    assert not on(date(2027, 8, 1)) and not on(date(2027, 11, 20)) and on(date(2027, 12, 27))       # every season, from the same day
+    assert config.fade_games(date(2026, 12, 26)) == 20 and config.fade_games(date(2026, 12, 27)) == 8
+    with monkeypatch.context() as off:                                                              # "" = never
+        off.setattr(config, "THIS_SEASON_ONLY_FROM", "")
+        assert not on(date(2027, 1, 15)) and config.fade_games(date(2027, 1, 15)) == 20
+    # the build: last season is out of every rating once a team has 8 games behind it, and the site's note says so
+    prev = {t: {"offense": .50, "defense": .50, "rating": 1.00, "ppg": 70.0, "name": str(t)} for t in (1, 2, 3)}
+    cur = {t: {"offense": .56, "defense": .54, "rating": 1.10, "ppg": 75.0, "name": str(t)} for t in (1, 2, 3)}
+    gp = {1: 14, 2: 13, 3: 11}
+    monkeypatch.setattr(build, "season_ratings", lambda season, today, sos_weight=None: (
+        f"{season - 1}-{str(season)[2:]}", {t: dict(r) for t, r in (cur if season == 2027 else prev).items()}, dict(gp)))
+    monkeypatch.setattr(build, "by_game", lambda season, today, rat, prev, gp: rat)
+    before, label, note = build.current_ratings(date(2026, 12, 26))
+    assert before[1]["blend"] == pytest.approx(0.7) and before[1]["rating"] == pytest.approx(1.07)
+    assert note == "2025-26 stats fading into 2026-27 (median 13 games played)" and label == "2026-27"
+    after, label, note = build.current_ratings(date(2026, 12, 27))
+    assert all(after[t]["blend"] == 1.0 and after[t]["rating"] == pytest.approx(1.10) for t in gp)
+    assert all(after[t]["ppg"] == pytest.approx(75.0) for t in gp) and note == "2026-27 stats only (median 13 games played)"
+    # a team short of 8 games on that day keeps fading in, over 8 games instead of 20
+    gp[3] = 6
+    after, label, note = build.current_ratings(date(2026, 12, 28))
+    assert after[3]["blend"] == pytest.approx(0.75) and after[3]["rating"] == pytest.approx(1.075) and after[1]["blend"] == 1.0
+    assert note == "2026-27 stats only for the 2 teams with 8 games played, 2025-26 still fading out for 1"
+    # switched off: the fade by games alone, as it was
+    monkeypatch.setattr(config, "THIS_SEASON_ONLY_FROM", "")
+    same, label, note = build.current_ratings(date(2026, 12, 28))
+    assert same[1]["blend"] == pytest.approx(0.7) and "fading into" in note
+
+
+def test_the_pages_say_when_last_season_is_gone(tmp_path, monkeypatch):
+    import html as _html
+    import re as _re
+    import teamdata
+    monkeypatch.setattr(site, "DOCS", tmp_path)
+    monkeypatch.setattr(site, "COMING", {"rankings.html"})
+    text = lambda page: _re.sub(r"\s+", " ", _html.unescape(_re.sub(r"<[^>]+>", " ", page)))      # noqa: E731
+    # the method page: the rule, and where the season stands
+    now = text(site.model_page("now", {"n_teams": 365, "median_gp": 14, "blend_games": 8, "season_only": True}))
+    assert "from Dec 27 on, every team that has played 8 games is rated on this season’s games alone" in now
+    assert "the ratings on this site come from this season’s games only" in now and "% is last season" not in now
+    assert "On Dec 27, 2026, with conference play about to begin, last season’s ratings were dropped" in now
+    assert "10.00 points off against 9.94" in now
+    early = text(site.model_page("now", {"n_teams": 365, "median_gp": 6, "blend_games": 20, "season_only": False}))
+    assert "about 30% of a typical rating is this season and 70% is last season" in early and "from Dec 27 on" in early
+    assert "come from this season’s games only" not in early
+    # the Rankings: no early-season note once the fade is over; before that, it quotes the fade in force
+    profs, teams = _profiles()
+    confs = teamdata.conferences(profs)
+    assert "Early-season note" not in site.rankings_page(profs, confs, "now", teams, {"median_gp": 14, "blend_games": 8, "season_only": True})
+    short = site.rankings_page(profs, confs, "now", teams, {"median_gp": 6, "blend_games": 8, "season_only": True})
+    assert "so about 25% of a typical rating still comes from last season" in short and "until a team has played 8," in short
+    # a team page: nothing about last season for a team that is fully on this one, new to Division I or not
+    avgs = teamdata.averages({p["id"]: p["factors"] for p in profs})
+    full = dict(profs[0], blend=1.0, gp=14)
+    page = site.team_page(full, profs, "now", teams, avgs)
+    assert "Early-season note" not in page and "last season" not in text(page)
+    newbie = dict(profs[2], new_team=True, blend=1.0, gp=14, mascot="")
+    assert "is new to Division I" not in site.team_page(newbie, profs, "now", teams, avgs)
+    # a team still short of its games says how long the fade lasts for it
+    part = site.team_page(dict(profs[0], blend=0.75, gp=6), profs, "now", teams, avgs)
+    assert "after 6 games, about 75% of this rating comes from this season" in part and "once a team has played 8 games" in part
+    assert "once a team has played 20 games" in site.team_page(profs[0], profs, "now", teams, avgs)      # 6 of 20: as before
+    # switched off, the method page says nothing of it
+    monkeypatch.setattr(config, "THIS_SEASON_ONLY_FROM", "")
+    off = text(site.model_page("now", {"n_teams": 365, "median_gp": 14}))
+    assert "from Dec 27 on" not in off and "On Dec 27, 2026" not in off and "about 70% of a typical rating is this season" in off
 
 
 # ---------------- Dec 2026: this season rated game by game, and the totals correction ----------------

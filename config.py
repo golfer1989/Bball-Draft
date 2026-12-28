@@ -78,6 +78,51 @@ def season_for(d):
     return d.year + 1 if d.month >= 7 else d.year
 
 
+# ---------------- This season only, from conference play on ----------------
+# From this day of each season (month-day) last season's ratings are dropped: a team that has
+# played THIS_SEASON_ONLY_GAMES games is rated on this season's games alone, instead of waiting
+# for its BLEND_GAMES-th. Cory's call on Dec 27, 2026, with conference play about to start.
+#
+# What the replay of this season says (every game predicted from that morning's data, with and
+# without last season in the ratings):
+#                              with last season    this season only
+#   week of Nov 23  (397)          9.61               10.40      last season still helps
+#   week of Dec 2   (309)          9.08                9.93
+#   week of Dec 9   (232)          9.26                9.82
+#   Dec 13 to 23    (412)          9.94               10.00      level: 79.9% and 79.6% of winners
+# So dropping last season cost about half a point a game through mid-December and nothing that
+# can be measured by the last ten days of games before Christmas, when the typical team had 13
+# games behind it. On this season alone the margins are also the right size: actual margins ran
+# 1.02 x the model's in the last week (1.05 x with last season blended in, which pulls the
+# ratings together a little). Dropping it earlier is worse at every setting tried (last season
+# gone after 16, 14, 12, 10 or 8 games: December misses 9.57, 9.65, 9.75, 9.84 and 9.94 against
+# 9.53), and so is keeping it longer (24, 28, 32 games: 9.56, 9.60, 9.63).
+#
+# Two things still come from last season after this date, and neither is a team's stats: the
+# yardstick for how far apart a full season's ratings sit (model.game_by_game stretches this
+# season's ratings to it), and the settings fitted on last season's games (the factor weights,
+# POINTS_PER_RATING). A team with fewer than THIS_SEASON_ONLY_GAMES games on that day (none in
+# 2026-27: the fewest was 11) keeps fading in over that many games.
+# "" = never: last season fades by games alone, as it did until Dec 27, 2026.
+THIS_SEASON_ONLY_FROM = "12-27"
+THIS_SEASON_ONLY_GAMES = 8
+
+
+def this_season_only(d):
+    """Has conference play begun in the season the date d falls in (THIS_SEASON_ONLY_FROM)?"""
+    if not THIS_SEASON_ONLY_FROM:
+        return False
+    month, day = (int(x) for x in THIS_SEASON_ONLY_FROM.split("-"))
+    season = season_for(d)
+    return (d.year, d.month, d.day) >= (season - 1 if month >= 7 else season, month, day)
+
+
+def fade_games(d):
+    """How many games a team must have played on the date d before last season is out of its
+    rating altogether: BLEND_GAMES, or THIS_SEASON_ONLY_GAMES once conference play has begun."""
+    return min(BLEND_GAMES, THIS_SEASON_ONLY_GAMES) if this_season_only(d) else BLEND_GAMES
+
+
 def now_et():
     return datetime.now(ET)
 
