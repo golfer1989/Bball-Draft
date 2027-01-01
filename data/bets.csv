@@ -301,7 +301,7 @@ date,rank,kind,side,label,odds,chance,edge,num,away_id,home_id,away,home,when,lo
 2026-12-30,6,ML,home,Purdue Fort Wayne ML,-122,0.609,0.059,,244,237,Robert Morris,Purdue Fort Wayne,"Dec 30, 2026 7:00 PM ET","Dec 30, 2026 03:23 AM CT",L
 2026-12-31,1,Spread,home,Southern Indiana +8.5,-110,0.592,0.068,8.5,290,365,Tennessee State,Southern Indiana,"Dec 31, 2026 8:30 PM ET","Dec 31, 2026 03:23 AM CT",
 2026-12-31,2,Spread,home,Cal State Fullerton −5.5,-110,0.587,0.064,-5.5,310,37,UC San Diego,Cal State Fullerton,"Dec 31, 2026 5:00 PM ET","Dec 31, 2026 03:23 AM CT",L
-2026-12-31,3,Total,under,Under 166.5,-110,0.585,0.061,166.5,60,102,Cornell,Gonzaga,"Dec 31, 2026 8:00 PM ET","Dec 31, 2026 03:23 AM CT",
+2026-12-31,3,Total,under,Under 166.5,-110,0.585,0.061,166.5,60,102,Cornell,Gonzaga,"Dec 31, 2026 8:00 PM ET","Dec 31, 2026 03:23 AM CT",L
 2026-12-31,4,ML,away,Louisiana Tech ML,-116,0.584,0.047,,149,54,Louisiana Tech,Coastal Carolina,"Dec 31, 2026 3:00 PM ET","Dec 31, 2026 03:23 AM CT",W
 2026-12-31,5,Spread,home,Eastern Illinois +4.5,-110,0.569,0.045,4.5,272,77,Southeast Missouri State,Eastern Illinois,"Dec 31, 2026 4:30 PM ET","Dec 31, 2026 03:23 AM CT",L
 2026-12-31,6,Total,under,Under 161.5,-110,0.566,0.042,161.5,35,309,Cal Poly,UC Riverside,"Dec 31, 2026 5:00 PM ET","Dec 31, 2026 03:23 AM CT",W
