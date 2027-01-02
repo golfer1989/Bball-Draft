@@ -308,3 +308,9 @@ date,rank,kind,side,label,odds,chance,edge,num,away_id,home_id,away,home,when,lo
 2027-01-01,1,Total,over,Over 138.5,-110,0.588,0.064,138.5,233,239,Presbyterian,Radford,"Jan 1, 2027 4:00 PM ET","Jan 01, 2027 03:23 AM CT",W
 2027-01-01,2,Total,under,Under 162.5,-110,0.583,0.059,162.5,123,264,Iona,Siena,"Jan 1, 2027 3:00 PM ET","Jan 01, 2027 03:23 AM CT",W
 2027-01-01,3,Spread,home,Belmont +1.5,-110,0.580,0.056,1.5,315,22,UIC,Belmont,"Jan 1, 2027 5:00 PM ET","Jan 01, 2027 03:23 AM CT",W
+2027-01-02,1,Total,over,Over 138.5,-110,0.602,0.078,138.5,14,4,Arkansas-Pine Bluff,Alabama A&M,"Jan 2, 2027 5:00 PM ET","Jan 02, 2027 03:23 AM CT",
+2027-01-02,2,Total,over,Over 142.5,-110,0.593,0.069,142.5,127,1,Jacksonville,Abilene Christian,"Jan 2, 2027 7:00 PM ET","Jan 02, 2027 03:23 AM CT",
+2027-01-02,3,Total,over,Over 136.5,-110,0.587,0.063,136.5,193,211,New Orleans,Northwestern State,"Jan 2, 2027 4:30 PM ET","Jan 02, 2027 03:23 AM CT",
+2027-01-02,4,ML,home,Texas ML,-124,0.611,0.057,,87,295,Florida,Texas,"Jan 2, 2027 6:00 PM ET","Jan 02, 2027 03:23 AM CT",
+2027-01-02,5,Total,under,Under 166.5,-110,0.578,0.054,166.5,118,355,Illinois,Wisconsin,"Jan 2, 2027 8:00 PM ET","Jan 02, 2027 03:23 AM CT",
+2027-01-02,6,Spread,home,Pacific +7.5,-110,0.576,0.052,7.5,261,225,Santa Clara,Pacific,"Jan 2, 2027 7:00 PM ET","Jan 02, 2027 03:23 AM CT",
